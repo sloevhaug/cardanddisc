@@ -7,6 +7,13 @@ vars:
   MGBA_COMMIT: e31759b24e7a4e3899285ff720d7b573ac328ae7
   GPSP_COMMIT: 7b2dd37394e2822110cacef321e9bb291a305b77
   GAMBATTE_COMMIT: 77f2567d718b8973d02caa2daa8dce4953faf811
+  SNES9X_COMMIT: af870e0e46e02c64818d02db221040cc06d4aafc
+  FCEUMM_COMMIT: fb919fb6fa881aaa6279b765d480220579e5c606
+  PCSX_REARMED_COMMIT: e18c57469424764a191275868fa292da5899cb42
+  HOST_EXT:
+    sh: if [ "$(uname -s)" = Darwin ]; then echo dylib; else echo so; fi
+  HOST_DIR:
+    sh: if [ "$(uname -s)" = Darwin ]; then echo vendor; else echo target-host; fi
   ANDROID_NDK:
     sh: echo "${ANDROID_NDK:-$HOME/Library/Android/sdk/ndk/30.0.15729638}"
   ANDROID_LIBS: vendor/android/arm64-v8a
@@ -163,12 +170,15 @@ tasks:
 
   core:
     desc: >-
-      Build mGBA and fetch gpSP and Gambatte for this host. A missing core silently runs the mock (a test
-      pattern and a sine tone) instead
+      Build mGBA, Snes9x, FCEUmm and PCSX ReARMed and fetch gpSP and Gambatte for this host. A missing core
+      silently runs the mock (a test pattern and a sine tone) instead
     cmds:
       - task: core:mgba:host
       - task: core:gpsp:host
       - task: core:gambatte:host
+      - task: core:snes9x:host
+      - task: core:fceumm:host
+      - task: core:pcsx_rearmed:host
 
   core:mgba:host:
     desc: Build mgba_libretro for this host from the pinned libretro/mgba commit and cores/mgba's patches
@@ -220,10 +230,68 @@ tasks:
         file {{.GAMBATTE_HOST}} | grep -q Mach-O
         echo "fetched {{.GAMBATTE_HOST}}"
 
+  core:snes9x:host:
+    desc: >-
+      Build Snes9x for this host (Linux or macOS) from the pinned source archive. The
+      libretro buildbot is not used
+    status:
+      - test -f {{.HOST_DIR}}/snes9x_libretro.{{.HOST_EXT}}
+      - test "$(cat {{.HOST_DIR}}/snes9x_libretro.{{.HOST_EXT}}.meta 2>/dev/null)" = "$(sh cores/snes9x/build.sh host-stamp {{.SNES9X_COMMIT}})"
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p target
+        src=target/snes9x-{{.SNES9X_COMMIT}}.tar.gz
+        [ -f "$src" ] || curl -fsSL -o "$src" \
+          "https://github.com/libretro/snes9x/archive/{{.SNES9X_COMMIT}}.tar.gz"
+        tar -tzf "$src" | grep "^snes9x-{{.SNES9X_COMMIT}}/libretro/Makefile$" > /dev/null
+        sh cores/snes9x/build.sh build-host {{.SNES9X_COMMIT}} "$src" target/snes9x-host \
+          {{.HOST_DIR}}/snes9x_libretro.{{.HOST_EXT}}
+      - 'echo "built {{.HOST_DIR}}/snes9x_libretro.{{.HOST_EXT}}"'
+
+  core:fceumm:host:
+    desc: >-
+      Build FCEUmm for this host (Linux or macOS) from the pinned source archive. The
+      libretro buildbot is not used
+    status:
+      - test -f {{.HOST_DIR}}/fceumm_libretro.{{.HOST_EXT}}
+      - test "$(cat {{.HOST_DIR}}/fceumm_libretro.{{.HOST_EXT}}.meta 2>/dev/null)" = "$(sh cores/fceumm/build.sh host-stamp {{.FCEUMM_COMMIT}})"
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p target
+        src=target/fceumm-{{.FCEUMM_COMMIT}}.tar.gz
+        [ -f "$src" ] || curl -fsSL -o "$src" \
+          "https://github.com/libretro/libretro-fceumm/archive/{{.FCEUMM_COMMIT}}.tar.gz"
+        tar -tzf "$src" | grep "^libretro-fceumm-{{.FCEUMM_COMMIT}}/Makefile.libretro$" > /dev/null
+        sh cores/fceumm/build.sh build-host {{.FCEUMM_COMMIT}} "$src" target/fceumm-host \
+          {{.HOST_DIR}}/fceumm_libretro.{{.HOST_EXT}}
+      - 'echo "built {{.HOST_DIR}}/fceumm_libretro.{{.HOST_EXT}}"'
+
+  core:pcsx_rearmed:host:
+    desc: >-
+      Build PCSX ReARMed for this host (Linux or macOS) from the pinned source archive. The
+      libretro buildbot is not used
+    status:
+      - test -f {{.HOST_DIR}}/pcsx_rearmed_libretro.{{.HOST_EXT}}
+      - test "$(cat {{.HOST_DIR}}/pcsx_rearmed_libretro.{{.HOST_EXT}}.meta 2>/dev/null)" = "$(sh cores/pcsx_rearmed/build.sh host-stamp {{.PCSX_REARMED_COMMIT}})"
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p target
+        src=target/pcsx_rearmed-{{.PCSX_REARMED_COMMIT}}.tar.gz
+        [ -f "$src" ] || curl -fsSL -o "$src" \
+          "https://github.com/libretro/pcsx_rearmed/archive/{{.PCSX_REARMED_COMMIT}}.tar.gz"
+        tar -tzf "$src" | grep "^pcsx_rearmed-{{.PCSX_REARMED_COMMIT}}/Makefile.libretro$" > /dev/null
+        sh cores/pcsx_rearmed/build.sh build-host {{.PCSX_REARMED_COMMIT}} "$src" target/pcsx_rearmed-host \
+          {{.HOST_DIR}}/pcsx_rearmed_libretro.{{.HOST_EXT}}
+      - 'echo "built {{.HOST_DIR}}/pcsx_rearmed_libretro.{{.HOST_EXT}}"'
+
   core:update:
-    desc: Rebuild mGBA and re-fetch gpSP and Gambatte for this host even if they are already vendored
+    desc: Rebuild mGBA, Snes9x, FCEUmm and PCSX ReARMed and re-fetch gpSP and Gambatte for this host even if they are already vendored
     cmds:
       - rm -f {{.CORE}} {{.CORE}}.meta {{.GPSP_HOST}} {{.GAMBATTE_HOST}}
+      - for n in snes9x fceumm pcsx_rearmed; do rm -f {{.HOST_DIR}}/${n}_libretro.{{.HOST_EXT}} {{.HOST_DIR}}/${n}_libretro.{{.HOST_EXT}}.meta; done
       - task: core
 
   icons:
@@ -499,6 +567,117 @@ tasks:
         vendor/gambatte-src.sha vendor/gambatte-src.meta
       - task: core:gambatte
 
+  core:snes9x:
+    desc: >-
+      Build the aarch64 linux Snes9x core from its pinned source archive, which ships beside it
+      as its corresponding source (its own non-commercial license, whose text ships with it)
+    status:
+      - test -f vendor/snes9x_libretro.so
+      - test -f vendor/snes9x-src.tar.gz
+      - test "$(cat vendor/snes9x-src.sha 2>/dev/null)" = "{{.SNES9X_COMMIT}}"
+      - test "$(cat vendor/snes9x_libretro.so.meta 2>/dev/null)" = "$(sh cores/snes9x/build.sh stamp {{.SNES9X_COMMIT}})"
+      - test "$(cat vendor/snes9x-src.meta 2>/dev/null)" = "$(sh cores/snes9x/build.sh stamp {{.SNES9X_COMMIT}})"
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p vendor
+        rm -f vendor/snes9x_libretro.so vendor/snes9x_libretro.so.meta \
+              vendor/snes9x-src.tar.gz vendor/snes9x-src.sha vendor/snes9x-src.meta
+        curl -fsSL -o vendor/snes9x-src.tar.gz \
+          "https://github.com/libretro/snes9x/archive/{{.SNES9X_COMMIT}}.tar.gz"
+        tar -tzf vendor/snes9x-src.tar.gz | grep "^snes9x-{{.SNES9X_COMMIT}}/libretro/Makefile$" > /dev/null
+      - task: device:sh
+        vars:
+          CMD: >-
+            sh cores/snes9x/build.sh build {{.SNES9X_COMMIT}} vendor/snes9x-src.tar.gz
+            target-device/snes9x vendor/snes9x_libretro.so
+      - file vendor/snes9x_libretro.so | grep -q aarch64
+      - echo "{{.SNES9X_COMMIT}}" > vendor/snes9x-src.sha
+      - cp vendor/snes9x_libretro.so.meta vendor/snes9x-src.meta
+      - 'echo "built vendor/snes9x_libretro.so from vendor/snes9x-src.tar.gz @ {{.SNES9X_COMMIT}}"'
+
+  core:snes9x:update:
+    desc: Refetch Snes9x's source archive and rebuild the core from it, even if the set is current
+    cmds:
+      - >-
+        rm -f vendor/snes9x_libretro.so vendor/snes9x_libretro.so.meta vendor/snes9x-src.tar.gz
+        vendor/snes9x-src.sha vendor/snes9x-src.meta
+      - task: core:snes9x
+
+  core:fceumm:
+    desc: >-
+      Build the aarch64 linux FCEUmm core from its pinned source archive, which ships beside it
+      as its corresponding source (GPL-2.0)
+    status:
+      - test -f vendor/fceumm_libretro.so
+      - test -f vendor/fceumm-src.tar.gz
+      - test "$(cat vendor/fceumm-src.sha 2>/dev/null)" = "{{.FCEUMM_COMMIT}}"
+      - test "$(cat vendor/fceumm_libretro.so.meta 2>/dev/null)" = "$(sh cores/fceumm/build.sh stamp {{.FCEUMM_COMMIT}})"
+      - test "$(cat vendor/fceumm-src.meta 2>/dev/null)" = "$(sh cores/fceumm/build.sh stamp {{.FCEUMM_COMMIT}})"
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p vendor
+        rm -f vendor/fceumm_libretro.so vendor/fceumm_libretro.so.meta \
+              vendor/fceumm-src.tar.gz vendor/fceumm-src.sha vendor/fceumm-src.meta
+        curl -fsSL -o vendor/fceumm-src.tar.gz \
+          "https://github.com/libretro/libretro-fceumm/archive/{{.FCEUMM_COMMIT}}.tar.gz"
+        tar -tzf vendor/fceumm-src.tar.gz | grep "^libretro-fceumm-{{.FCEUMM_COMMIT}}/Makefile.libretro$" > /dev/null
+      - task: device:sh
+        vars:
+          CMD: >-
+            sh cores/fceumm/build.sh build {{.FCEUMM_COMMIT}} vendor/fceumm-src.tar.gz
+            target-device/fceumm vendor/fceumm_libretro.so
+      - file vendor/fceumm_libretro.so | grep -q aarch64
+      - echo "{{.FCEUMM_COMMIT}}" > vendor/fceumm-src.sha
+      - cp vendor/fceumm_libretro.so.meta vendor/fceumm-src.meta
+      - 'echo "built vendor/fceumm_libretro.so from vendor/fceumm-src.tar.gz @ {{.FCEUMM_COMMIT}}"'
+
+  core:fceumm:update:
+    desc: Refetch FCEUmm's source archive and rebuild the core from it, even if the set is current
+    cmds:
+      - >-
+        rm -f vendor/fceumm_libretro.so vendor/fceumm_libretro.so.meta vendor/fceumm-src.tar.gz
+        vendor/fceumm-src.sha vendor/fceumm-src.meta
+      - task: core:fceumm
+
+  core:pcsx_rearmed:
+    desc: >-
+      Build the aarch64 linux PCSX ReARMed core from its pinned source archive, which ships beside it
+      as its corresponding source (GPL-2.0)
+    status:
+      - test -f vendor/pcsx_rearmed_libretro.so
+      - test -f vendor/pcsx_rearmed-src.tar.gz
+      - test "$(cat vendor/pcsx_rearmed-src.sha 2>/dev/null)" = "{{.PCSX_REARMED_COMMIT}}"
+      - test "$(cat vendor/pcsx_rearmed_libretro.so.meta 2>/dev/null)" = "$(sh cores/pcsx_rearmed/build.sh stamp {{.PCSX_REARMED_COMMIT}})"
+      - test "$(cat vendor/pcsx_rearmed-src.meta 2>/dev/null)" = "$(sh cores/pcsx_rearmed/build.sh stamp {{.PCSX_REARMED_COMMIT}})"
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p vendor
+        rm -f vendor/pcsx_rearmed_libretro.so vendor/pcsx_rearmed_libretro.so.meta \
+              vendor/pcsx_rearmed-src.tar.gz vendor/pcsx_rearmed-src.sha vendor/pcsx_rearmed-src.meta
+        curl -fsSL -o vendor/pcsx_rearmed-src.tar.gz \
+          "https://github.com/libretro/pcsx_rearmed/archive/{{.PCSX_REARMED_COMMIT}}.tar.gz"
+        tar -tzf vendor/pcsx_rearmed-src.tar.gz | grep "^pcsx_rearmed-{{.PCSX_REARMED_COMMIT}}/Makefile.libretro$" > /dev/null
+      - task: device:sh
+        vars:
+          CMD: >-
+            sh cores/pcsx_rearmed/build.sh build {{.PCSX_REARMED_COMMIT}} vendor/pcsx_rearmed-src.tar.gz
+            target-device/pcsx_rearmed vendor/pcsx_rearmed_libretro.so
+      - file vendor/pcsx_rearmed_libretro.so | grep -q aarch64
+      - echo "{{.PCSX_REARMED_COMMIT}}" > vendor/pcsx_rearmed-src.sha
+      - cp vendor/pcsx_rearmed_libretro.so.meta vendor/pcsx_rearmed-src.meta
+      - 'echo "built vendor/pcsx_rearmed_libretro.so from vendor/pcsx_rearmed-src.tar.gz @ {{.PCSX_REARMED_COMMIT}}"'
+
+  core:pcsx_rearmed:update:
+    desc: Refetch PCSX ReARMed's source archive and rebuild the core from it, even if the set is current
+    cmds:
+      - >-
+        rm -f vendor/pcsx_rearmed_libretro.so vendor/pcsx_rearmed_libretro.so.meta vendor/pcsx_rearmed-src.tar.gz
+        vendor/pcsx_rearmed-src.sha vendor/pcsx_rearmed-src.meta
+      - task: core:pcsx_rearmed
+
   core:android:
     desc: >-
       Build mGBA, gpSP and Gambatte for arm64 Android with the NDK, from the same pinned sources
@@ -651,7 +830,7 @@ tasks:
 
   dist:device:
     desc: Build the SD2 tree for an H700 device, OUT defaults to ./dist-device
-    deps: [ core:device, core:gpsp, core:gambatte, fsck:exfat, build:device, web ]
+    deps: [ core:device, core:gpsp, core:gambatte, core:snes9x, core:fceumm, core:pcsx_rearmed, fsck:exfat, build:device, web ]
     vars:
       OUT: '{{.OUT | default "dist-device"}}'
     cmds:
@@ -666,9 +845,15 @@ tasks:
       - file vendor/mgba_libretro.so | grep -q aarch64
       - file vendor/gpsp_libretro.so | grep -q aarch64
       - file vendor/gambatte_libretro.so | grep -q aarch64
+      - file vendor/snes9x_libretro.so | grep -q aarch64
+      - file vendor/fceumm_libretro.so | grep -q aarch64
+      - file vendor/pcsx_rearmed_libretro.so | grep -q aarch64
       - cp vendor/mgba_libretro.so {{.OUT}}/System/
       - cp vendor/gpsp_libretro.so {{.OUT}}/System/
       - cp vendor/gambatte_libretro.so {{.OUT}}/System/
+      - cp vendor/snes9x_libretro.so {{.OUT}}/System/
+      - cp vendor/fceumm_libretro.so {{.OUT}}/System/
+      - cp vendor/pcsx_rearmed_libretro.so {{.OUT}}/System/
       - cp vendor/fsck.exfat {{.OUT}}/System/
       - cp -r licenses {{.OUT}}/System/licenses
       - cp vendor/exfatprogs-{{.EXFATPROGS_VERSION}}.tar.gz {{.OUT}}/System/licenses/
@@ -688,6 +873,21 @@ tasks:
         for p in cores/gambatte/*.patch; do
           cp "$p" "{{.OUT}}/System/licenses/gambatte-$(basename "$p")"
         done
+      - |
+        set -euo pipefail
+        sha="$(cat vendor/snes9x-src.sha)"
+        cp vendor/snes9x-src.tar.gz "{{.OUT}}/System/licenses/snes9x-${sha}.tar.gz"
+        cp vendor/snes9x-src.meta "{{.OUT}}/System/licenses/snes9x-${sha}.meta"
+      - |
+        set -euo pipefail
+        sha="$(cat vendor/fceumm-src.sha)"
+        cp vendor/fceumm-src.tar.gz "{{.OUT}}/System/licenses/fceumm-${sha}.tar.gz"
+        cp vendor/fceumm-src.meta "{{.OUT}}/System/licenses/fceumm-${sha}.meta"
+      - |
+        set -euo pipefail
+        sha="$(cat vendor/pcsx_rearmed-src.sha)"
+        cp vendor/pcsx_rearmed-src.tar.gz "{{.OUT}}/System/licenses/pcsx_rearmed-${sha}.tar.gz"
+        cp vendor/pcsx_rearmed-src.meta "{{.OUT}}/System/licenses/pcsx_rearmed-${sha}.meta"
       - |
         set -euo pipefail
         commit="$(grep '^commit=' vendor/mgba_libretro.so.meta | cut -d= -f2)"
@@ -755,14 +955,14 @@ tasks:
 
   deploy:device:
     desc: Build and push onto a device over adb, then restart it. SD defaults to /mnt/sdcard
-    deps: [ core:device, core:gpsp, core:gambatte, fsck:exfat, build:device ]
+    deps: [ core:device, core:gpsp, core:gambatte, core:snes9x, core:fceumm, core:pcsx_rearmed, fsck:exfat, build:device ]
     cmds:
       - task: deploy:push
         vars: { SD: '{{.SD}}' }
 
   deploy:all:
     desc: Build and push onto every attached adb device, then restart each. SD defaults to /mnt/sdcard
-    deps: [ core:device, core:gpsp, core:gambatte, fsck:exfat, build:device ]
+    deps: [ core:device, core:gpsp, core:gambatte, core:snes9x, core:fceumm, core:pcsx_rearmed, fsck:exfat, build:device ]
     vars:
       SERIALS:
         sh: adb devices | awk 'NR > 1 && $2 == "device" {print $1}'
@@ -784,11 +984,17 @@ tasks:
       - file vendor/mgba_libretro.so | grep -q aarch64
       - file vendor/gpsp_libretro.so | grep -q aarch64
       - file vendor/gambatte_libretro.so | grep -q aarch64
+      - file vendor/snes9x_libretro.so | grep -q aarch64
+      - file vendor/fceumm_libretro.so | grep -q aarch64
+      - file vendor/pcsx_rearmed_libretro.so | grep -q aarch64
       - "{{.ADB}} push target-device/device/slot '{{.SD}}/System/slot'"
       - for f in card/System/*; do {{.ADB}} push "$f" '{{.SD}}/System/'; done
       - "{{.ADB}} push vendor/mgba_libretro.so '{{.SD}}/System/mgba_libretro.so'"
       - "{{.ADB}} push vendor/gpsp_libretro.so '{{.SD}}/System/gpsp_libretro.so'"
       - "{{.ADB}} push vendor/gambatte_libretro.so '{{.SD}}/System/gambatte_libretro.so'"
+      - "{{.ADB}} push vendor/snes9x_libretro.so '{{.SD}}/System/snes9x_libretro.so'"
+      - "{{.ADB}} push vendor/fceumm_libretro.so '{{.SD}}/System/fceumm_libretro.so'"
+      - "{{.ADB}} push vendor/pcsx_rearmed_libretro.so '{{.SD}}/System/pcsx_rearmed_libretro.so'"
       - "{{.ADB}} push vendor/fsck.exfat '{{.SD}}/System/fsck.exfat'"
       - "{{.ADB}} push licenses '{{.SD}}/System/'"
       - "{{.ADB}} push vendor/exfatprogs-{{.EXFATPROGS_VERSION}}.tar.gz '{{.SD}}/System/licenses/'"
@@ -808,6 +1014,21 @@ tasks:
         for p in cores/gambatte/*.patch; do
           {{.ADB}} push "$p" "{{.SD}}/System/licenses/gambatte-$(basename "$p")"
         done
+      - |
+        set -euo pipefail
+        sha="$(cat vendor/snes9x-src.sha)"
+        {{.ADB}} push vendor/snes9x-src.tar.gz "{{.SD}}/System/licenses/snes9x-${sha}.tar.gz"
+        {{.ADB}} push vendor/snes9x-src.meta "{{.SD}}/System/licenses/snes9x-${sha}.meta"
+      - |
+        set -euo pipefail
+        sha="$(cat vendor/fceumm-src.sha)"
+        {{.ADB}} push vendor/fceumm-src.tar.gz "{{.SD}}/System/licenses/fceumm-${sha}.tar.gz"
+        {{.ADB}} push vendor/fceumm-src.meta "{{.SD}}/System/licenses/fceumm-${sha}.meta"
+      - |
+        set -euo pipefail
+        sha="$(cat vendor/pcsx_rearmed-src.sha)"
+        {{.ADB}} push vendor/pcsx_rearmed-src.tar.gz "{{.SD}}/System/licenses/pcsx_rearmed-${sha}.tar.gz"
+        {{.ADB}} push vendor/pcsx_rearmed-src.meta "{{.SD}}/System/licenses/pcsx_rearmed-${sha}.meta"
       - |
         set -euo pipefail
         commit="$(grep '^commit=' vendor/mgba_libretro.so.meta | cut -d= -f2)"
