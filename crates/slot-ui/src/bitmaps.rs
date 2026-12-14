@@ -9,6 +9,9 @@ pub enum Mould {
     Gba,
     Notched,
     Rounded,
+    Snes,
+    Nes,
+    Disc,
     #[cfg(feature = "nds")]
     Ds,
 }
@@ -17,6 +20,11 @@ pub const GBA_CART_W: u32 = 360;
 pub const GBA_CART_H: u32 = 212;
 pub const GB_CART_W: u32 = 312;
 pub const GB_CART_H: u32 = 337;
+pub const SNES_CART_W: u32 = 360;
+pub const SNES_CART_H: u32 = 245;
+pub const NES_CART_W: u32 = 300;
+pub const NES_CART_H: u32 = 333;
+pub const PSX_DISC_SIZE: u32 = 320;
 pub const BOARD_W: u32 = GBA_CART_W;
 pub const BOARD_H: u32 = GBA_CART_H;
 pub const SOCKET_W: u32 = 64;
@@ -39,6 +47,12 @@ pub const STICKER_H: u32 = 228;
 const GBA_CART_PNG: &[u8] = include_bytes!("../../../assets/gba_cart.png");
 const GB_CART_PNG: &[u8] = include_bytes!("../../../assets/gb_cart.png");
 const GBC_CART_PNG: &[u8] = include_bytes!("../../../assets/gbc_cart.png");
+const SNES_CART_PNG: &[u8] = include_bytes!("../../../assets/snes_cart.png");
+const SNES_GLOSS_PNG: &[u8] = include_bytes!("../../../assets/snes_cart_gloss.png");
+const NES_GLOSS_PNG: &[u8] = include_bytes!("../../../assets/nes_cart_gloss.png");
+const NES_CART_PNG: &[u8] = include_bytes!("../../../assets/nes_cart.png");
+const PSX_DISC_PNG: &[u8] = include_bytes!("../../../assets/psx_disc.png");
+const PSX_DISC_GLOSS_PNG: &[u8] = include_bytes!("../../../assets/psx_disc_gloss.png");
 const GBA_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gba_interior.png");
 const GB_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gb_interior.png");
 const GBC_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gbc_interior.png");
@@ -140,6 +154,42 @@ pub fn gb_cart() -> &'static [u8] {
 pub fn gbc_cart() -> &'static [u8] {
     static P: OnceLock<Vec<u8>> = OnceLock::new();
     load(GBC_CART_PNG, GB_CART_W, GB_CART_H, &P)
+}
+
+/// The SNES cart, painted in its own light grey plastic with a cream label panel.
+pub fn snes_cart() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(SNES_CART_PNG, SNES_CART_W, SNES_CART_H, &P)
+}
+
+/// The shadow and glare drawn over a SNES cart's label.
+pub fn snes_cart_gloss() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(SNES_GLOSS_PNG, SNES_CART_W, SNES_CART_H, &P)
+}
+
+/// The shadow and glare drawn over a NES cart's label.
+pub fn nes_cart_gloss() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(NES_GLOSS_PNG, NES_CART_W, NES_CART_H, &P)
+}
+
+/// The NES cart, painted in its own grey plastic with a cream label panel.
+pub fn nes_cart() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(NES_CART_PNG, NES_CART_W, NES_CART_H, &P)
+}
+
+/// A disc from the label side: printable surface, clear hub and a transparent centre hole.
+pub fn psx_disc() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(PSX_DISC_PNG, PSX_DISC_SIZE, PSX_DISC_SIZE, &P)
+}
+
+/// The sheen, rim light and print-edge step drawn over a disc's label.
+pub fn psx_disc_gloss() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(PSX_DISC_GLOSS_PNG, PSX_DISC_SIZE, PSX_DISC_SIZE, &P)
 }
 
 /// The inside of a GBA cart, from `assets/gba_interior.png`. Same size as the cart and
@@ -393,6 +443,9 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
         (Mould::Gba, false) => (GBA_SHELL_PNG, GBA_CART_W, GBA_CART_H, &GBA),
         (Mould::Notched, false) => (GB_SHELL_PNG, GB_CART_W, GB_CART_H, &GB),
         (Mould::Rounded, false) => (GBC_SHELL_PNG, GB_CART_W, GB_CART_H, &GBC),
+        (Mould::Snes, _) => return snes_cart(),
+        (Mould::Nes, _) => return nes_cart(),
+        (Mould::Disc, _) => return psx_disc(),
         (Mould::Gba, true) => (GBA_CLEAR_PNG, GBA_CART_W, GBA_CART_H, &GBA_CLEAR),
         (Mould::Notched, true) => (GB_CLEAR_PNG, GB_CART_W, GB_CART_H, &GB_CLEAR),
         (Mould::Rounded, true) => (GBC_CLEAR_PNG, GB_CART_W, GB_CART_H, &GBC_CLEAR),

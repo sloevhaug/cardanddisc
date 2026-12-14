@@ -71,6 +71,13 @@ pub use board::{
     SOCKET_U, SOCKET_V, SOCKET_W, TURN_PAD,
 };
 pub use cart::{
+    badge_corner, nes_cart_shadow, psx_disc_shadow, snes_cart_shadow, DISC_CENTRE, DISC_HOLE_R,
+    DISC_HUB_R, DISC_LABEL_H, DISC_LABEL_W, DISC_LABEL_X, DISC_LABEL_Y, DISC_OUTER_R,
+    DISC_PRINT_INNER_R, DISC_PRINT_OUTER_R, DISC_SIZE, DISC_TITLE_H, DISC_TITLE_W, DISC_TITLE_X,
+    DISC_TITLE_Y, NES_CART_H, NES_CART_W, NES_LABEL_H, NES_LABEL_W, NES_LABEL_X, NES_LABEL_Y,
+    SNES_CART_H, SNES_CART_W, SNES_LABEL_H, SNES_LABEL_W, SNES_LABEL_X, SNES_LABEL_Y,
+};
+pub use cart::{
     bare_face, cart_backing, cart_box, cart_face, cart_face_with, cart_interior, cart_shadow,
     clean_label, folder_gb_shell, gb_cart_shadow, gb_shell_of, hand_reveal, is_clear, label_colour,
     label_panel, label_size, label_tags, label_text, neutral_shell, seated_box, shelf_shape,

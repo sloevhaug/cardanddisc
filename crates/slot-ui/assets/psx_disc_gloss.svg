@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="320" height="320" viewBox="0 0 320 320">
+  <!-- Drawn over the label art: radial sheen, the print-edge step, rim light and hub glints. -->
+  <defs>
+    <clipPath id="face"><path clip-rule="evenodd" d="M4 160A156 156 0 1 0 316 160A156 156 0 1 0 4 160ZM141 160A19 19 0 1 0 179 160A19 19 0 1 0 141 160Z"/></clipPath>
+    <radialGradient id="fade" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.18" stop-color="#fff" stop-opacity="0.0"/>
+      <stop offset="0.35" stop-color="#fff" stop-opacity="0.42"/>
+      <stop offset="0.9" stop-color="#fff" stop-opacity="0.30"/>
+    </radialGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5"/></filter>
+    <linearGradient id="rimlight" x1="0.15" y1="0.1" x2="0.85" y2="0.9">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.9"/>
+      <stop offset="0.45" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="0.6" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0.1" y1="0.1" x2="0.9" y2="0.9">
+      <stop offset="0" stop-color="#000" stop-opacity="0.35"/>
+      <stop offset="0.5" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0.6"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#face)">
+    <g filter="url(#soft)" fill="url(#fade)">
+      <path d="M160 160L-18.1 48.7A210 210 0 0 1 48.7 -18.1Z"/>
+      <path d="M160 160L338.1 271.3A210 210 0 0 1 271.3 338.1Z" fill-opacity="0.8"/>
+      <path d="M160 160L88.2 -37.3A210 210 0 0 1 130.8 -48.0Z" fill-opacity="0.55"/>
+      <path d="M160 160L231.8 357.3A210 210 0 0 1 189.2 368.0Z" fill-opacity="0.45"/>
+    </g>
+  </g>
+  <!-- print edge step -->
+  <path fill-rule="evenodd" fill="url(#edge)" d="M102.5 160A57.5 57.5 0 1 0 217.5 160A57.5 57.5 0 1 0 102.5 160ZM104.5 160A55.5 55.5 0 1 0 215.5 160A55.5 55.5 0 1 0 104.5 160Z"/>
+  <!-- rim light -->
+  <path fill-rule="evenodd" fill="url(#rimlight)" d="M1 160A159 159 0 1 0 319 160A159 159 0 1 0 1 160ZM2.8000000000000114 160A157.2 157.2 0 1 0 317.2 160A157.2 157.2 0 1 0 2.8000000000000114 160Z"/>
+  <path fill-rule="evenodd" fill="#000" fill-opacity="0.22" d="M2.8000000000000114 160A157.2 157.2 0 1 0 317.2 160A157.2 157.2 0 1 0 2.8000000000000114 160ZM4 160A156 156 0 1 0 316 160A156 156 0 1 0 4 160Z"/>
+  <!-- hub glints -->
+  <path fill="none" stroke="#fff" stroke-opacity="0.85" stroke-width="1.6" stroke-linecap="round" d="M117.7 144.6A45 45 0 0 1 175.4 117.7"/>
+  <path fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="1.2" stroke-linecap="round" d="M202.3 175.4A45 45 0 0 1 144.6 202.3"/>
+</svg>

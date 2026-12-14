@@ -76,6 +76,11 @@ const GB_OVERSEAS_TITLES: &[(&str, Shell)] = &[
 const CRYSTAL: Shell = shell([0x86, 0xb9, 0xbf], Finish::Glitter);
 const KIRBY: Shell = shell([0xec, 0x94, 0xb4], Finish::Translucent);
 
+/// The SNES, NES and disc art is painted in one plastic each, whatever shell a game asks for.
+const SNES_SHELL: Shell = shell([0xc8, 0xc3, 0xb9], Finish::Solid);
+const NES_SHELL: Shell = shell([0xa4, 0xa4, 0xa6], Finish::Solid);
+const DISC_SHELL: Shell = shell([0xef, 0xed, 0xe8], Finish::Solid);
+
 pub fn shell_for(cart: &Cart) -> Shell {
     if let Some(shell) = chosen_shell(cart) {
         return shell;
@@ -84,8 +89,9 @@ pub fn shell_for(cart: &Cart) -> Shell {
         Platform::Gba | Platform::Gbav => gba_shell_for(&gba_code(cart)),
         #[cfg(feature = "nds")]
         Platform::Nds => gba_shell_for(""),
-        Platform::Snes => gba_shell_for(""),
-        Platform::Nes | Platform::Psx => DMG_SHELL,
+        Platform::Snes => SNES_SHELL,
+        Platform::Nes => NES_SHELL,
+        Platform::Psx => DISC_SHELL,
         Platform::Gb | Platform::Gbc => gb_shell_for(&cart.rom),
     }
 }
@@ -101,7 +107,9 @@ pub fn indexed_shell(cart: &Cart) -> Option<Shell> {
         },
         #[cfg(feature = "nds")]
         Platform::Nds => None,
-        Platform::Snes | Platform::Nes | Platform::Psx => None,
+        Platform::Snes => Some(SNES_SHELL),
+        Platform::Nes => Some(NES_SHELL),
+        Platform::Psx => Some(DISC_SHELL),
         Platform::Gb | Platform::Gbc => slot_store::header_index::peek_gb_header(&cart.rom)
             .map(|h| gb_shell_from(h.as_ref(), &cart.rom)),
     }
@@ -115,6 +123,9 @@ fn gba_code(cart: &Cart) -> String {
 }
 
 fn chosen_shell(cart: &Cart) -> Option<Shell> {
+    if cart.platform.native_video() {
+        return None;
+    }
     let choice = cart.shell?;
     let finish = match choice.finish {
         ShellFinish::Solid => Finish::Solid,

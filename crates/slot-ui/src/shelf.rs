@@ -2,7 +2,9 @@ use slot_gfx::{Canvas, Draw, TexId, OUT_H, OUT_W};
 use slot_store::{Cart, Platform};
 
 use crate::board::{board_in, Placed};
-use crate::cart::{cart_box, label_colour, label_rect, label_text, shelf_shape, CART_H, CART_W};
+use crate::cart::{
+    badge_corner, cart_box, label_colour, label_text, shelf_shape, CART_H, CART_W, SNES_CART_H,
+};
 use crate::hud::Millis;
 use crate::silhouette::GbShell;
 use crate::slot_chrome::{draw_empty_slot, MOUTH_H};
@@ -22,7 +24,7 @@ const SIDE_ALPHA: f32 = 1.0;
 
 pub fn rest_y(canvas: Canvas, h: f32) -> f32 {
     let y = canvas.inset_y()
-        + if h > CART_H as f32 {
+        + if h > SNES_CART_H as f32 {
             (OUT_H as f32 - MOUTH_H - h) / 2.0
         } else {
             (OUT_H + CART_H) as f32 / 2.0 - h
@@ -71,6 +73,7 @@ pub struct Shelf {
     shadow: Option<TexId>,
     gb_shadow: Option<TexId>,
     gbc_shadow: Option<TexId>,
+    console_shadows: [Option<TexId>; 3],
     backing: Option<TexId>,
     gb_backing: Option<TexId>,
     gbc_backing: Option<TexId>,
@@ -96,6 +99,7 @@ impl Shelf {
             shadow: None,
             gb_shadow: None,
             gbc_shadow: None,
+            console_shadows: [None; 3],
             backing: None,
             gb_backing: None,
             gbc_backing: None,
@@ -152,6 +156,7 @@ impl Shelf {
             shadow: self.shadow,
             gb_shadow: self.gb_shadow,
             gbc_shadow: self.gbc_shadow,
+            console_shadows: self.console_shadows,
             backing: self.backing,
             gb_backing: self.gb_backing,
             gbc_backing: self.gbc_backing,
@@ -215,6 +220,26 @@ impl Shelf {
         match shell {
             GbShell::Notched => self.gb_shadow = Some(face),
             GbShell::Rounded => self.gbc_shadow = Some(face),
+        }
+    }
+
+    pub fn set_console_shadows(&mut self, snes: TexId, nes: TexId, psx: TexId) {
+        self.console_shadows = [Some(snes), Some(nes), Some(psx)];
+    }
+
+    fn shadow_of(&self, i: usize) -> Option<TexId> {
+        let [snes, nes, psx] = self.console_shadows;
+        match self.carts[i].platform {
+            Platform::Snes => snes,
+            Platform::Nes => nes,
+            Platform::Psx => psx,
+            Platform::Gba | Platform::Gbav | Platform::Gb | Platform::Gbc => match self.shell(i) {
+                None => self.shadow,
+                Some(GbShell::Notched) => self.gb_shadow,
+                Some(GbShell::Rounded) => self.gbc_shadow,
+            },
+            #[cfg(feature = "nds")]
+            Platform::Nds => None,
         }
     }
 
@@ -723,12 +748,7 @@ impl Shelf {
                 continue;
             }
             if alpha < 1.0 && !is_ds(cart.platform) {
-                let backing = match self.shell(i) {
-                    None => self.shadow,
-                    Some(GbShell::Notched) => self.gb_shadow,
-                    Some(GbShell::Rounded) => self.gbc_shadow,
-                };
-                if let Some(tex) = backing {
+                if let Some(tex) = self.shadow_of(i) {
                     out.push(Draw::Tex {
                         x,
                         y,
@@ -741,10 +761,10 @@ impl Shelf {
             }
             self.layers(i, [x, y, w, h], alpha * dim, out);
             if let (Some(true), Some((tex, sw, sh))) = (self.hearted.get(i), self.heart) {
-                let (lx, ly, lw, _) = label_rect(self.shell(i));
+                let (right, top) = badge_corner(cart);
                 out.push(Draw::Tex {
-                    x: (x + (lx + lw) * w - sw - HEART_INSET).round(),
-                    y: (y + ly * h + HEART_INSET).round(),
+                    x: (x + right * w - sw - HEART_INSET).round(),
+                    y: (y + top * h + HEART_INSET).round(),
                     w: sw,
                     h: sh,
                     tex,
