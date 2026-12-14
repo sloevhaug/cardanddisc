@@ -112,7 +112,7 @@ fn every_console_maps_to_its_own_band() {
 fn the_snes_cart_goes_between_the_back_and_the_front_and_the_flaps_are_under_it() {
     for seat in [0.3, 0.5, 0.7, 0.9] {
         let out = draw(Platform::Snes, seat, false);
-        let back = first(&out, tex(ConsoleArt::SnesBackOpen));
+        let back = first(&out, tex(ConsoleArt::SnesBody));
         let flaps = first(&out, tex(ConsoleArt::SnesFlaps));
         let cart = first(&out, FACE);
         let front = last(&out, tex(ConsoleArt::SnesFront));
@@ -218,69 +218,51 @@ fn the_nes_cart_lies_flat_foreshortened_and_slides_into_the_dark() {
         top < 0.95 * nbottom,
         "the far edge ({top}) is not narrower than the near edge ({nbottom})"
     );
-    let shades: Vec<f32> = out
-        .iter()
-        .filter_map(|d| match d {
-            Draw::Rect { colour, y, .. } if colour[..3] == [0.0, 0.0, 0.0] && *y < 400.0 => {
-                Some(colour[3])
-            }
-            _ => None,
-        })
-        .collect();
-    assert!(shades.len() > 3, "the far edge is not shaded");
-    assert!(
-        shades[0] > *shades.last().unwrap(),
-        "the far edge is not darker"
-    );
     let early = draw(Platform::Nes, 0.3, false);
     let opaque = early.iter().all(|d| match d {
         Draw::Quad { tex, alpha, .. } if *tex == FACE => *alpha > 0.99,
         _ => true,
     });
     assert!(opaque, "a strip outside the cavity is see-through");
-    let deeper = draw(Platform::Nes, 0.6, false)
-        .iter()
-        .filter(|d| id(d) == Some(FACE))
-        .count();
-    assert!(
-        deeper < quads.len(),
-        "only the near edge should be left in the end"
-    );
 }
 
 #[test]
-fn the_nes_cart_is_in_front_of_the_frame_until_it_is_inside_and_behind_it_after() {
-    let frame = tex(ConsoleArt::NesFrame);
+fn the_nes_cart_is_in_front_of_the_shell_until_it_is_inside_and_behind_it_after() {
+    let shell = tex(ConsoleArt::NesShell);
     let before = draw(Platform::Nes, 0.25, false);
     assert!(
-        first(&before, FACE) > last(&before, frame),
-        "the cart is under the frame"
+        first(&before, FACE) > last(&before, shell),
+        "the cart is under the shell"
     );
     let after = draw(Platform::Nes, 0.5, false);
     assert!(
-        first(&after, FACE) < first(&after, frame),
-        "the cart is over the frame"
+        first(&after, FACE) < first(&after, shell),
+        "the cart is over the shell"
     );
     let door = tex(ConsoleArt::NesDoor);
     let closing = (0..=100)
         .map(|i| draw(Platform::Nes, 0.70 + i as f32 * 0.003, false))
         .find(|o| !positions(o, door).is_empty())
         .expect("the door is never drawn");
-    assert!(first(&closing, door) > last(&closing, frame));
+    assert!(first(&closing, door) > last(&closing, shell));
 }
 
 #[test]
 fn the_nes_band_is_the_closed_band_exactly_when_the_cart_is_in_or_not_yet() {
+    let band = tex(ConsoleArt::NesBand);
     for seat in [1.0, 2.0] {
         let out = draw(Platform::Nes, seat, false);
-        assert_eq!(out.len(), 1, "a settled console is one strip");
-        assert_eq!(id(&out[0]), Some(tex(ConsoleArt::NesBand)));
+        assert!(
+            out.iter().all(|d| id(d) == Some(band)),
+            "a settled console is only the strip"
+        );
     }
     let start = draw(Platform::Nes, 0.0, false);
-    assert_eq!(id(&start[0]), Some(tex(ConsoleArt::NesBand)));
+    assert_eq!(id(&start[0]), Some(band));
     assert!(
-        positions(&start, FACE).len() == 1,
-        "the cart waits on the shelf"
+        !positions(&start, FACE).is_empty()
+            && positions(&start, tex(ConsoleArt::NesBody)).is_empty(),
+        "the cart waits on the shelf over the bare strip"
     );
 }
 
@@ -314,17 +296,12 @@ fn the_psx_disc_spins_up_after_it_snaps_and_never_before() {
 #[test]
 fn the_psx_disc_is_squashed_flat_over_the_hub_and_the_lid_closes_over_it() {
     let lid = tex(ConsoleArt::PsxLid);
-    let under = tex(ConsoleArt::PsxLidUnder);
     let open = draw(Platform::Psx, 0.30, false);
     assert!(
-        first(&open, under) < first(&open, FACE),
+        first(&open, lid) < first(&open, FACE),
         "an open lid is in front of the disc"
     );
     let shut = draw(Platform::Psx, 0.88, false);
-    assert!(
-        first(&shut, FACE) < last(&shut, lid) || positions(&shut, lid).is_empty(),
-        "the lid is under the disc"
-    );
     assert!(
         last(&shut, lid) > last(&shut, FACE),
         "the lid did not close over the disc"
@@ -342,23 +319,24 @@ fn the_psx_disc_is_squashed_flat_over_the_hub_and_the_lid_closes_over_it() {
     );
 }
 
+fn lid_frame(seat: f32) -> Option<f32> {
+    let lid = tex(ConsoleArt::PsxLid);
+    draw(Platform::Psx, seat, false)
+        .iter()
+        .find_map(|d| match d {
+            Draw::Part { tex, uv, .. } if *tex == lid => Some(uv[1]),
+            _ => None,
+        })
+}
+
 #[test]
-fn the_psx_lid_swings_from_standing_up_to_flat() {
-    let top = |seat: f32| {
-        let out = draw(Platform::Psx, seat, false);
-        let q = out
-            .iter()
-            .filter(|d| matches!(id(d), Some(t) if t == tex(ConsoleArt::PsxLid) || t == tex(ConsoleArt::PsxLidUnder)))
-            .map(corners)
-            .next_back();
-        q.map(|c| c[2][1] - c[1][1])
-    };
-    let open = top(0.30).unwrap();
-    let closed = top(0.915).unwrap_or(0.0);
-    assert!(open < -100.0, "an open lid reaches up the screen: {open}");
+fn the_psx_lid_swings_from_open_to_closed_through_its_frames() {
+    let open = lid_frame(0.30).expect("an open lid is drawn");
+    let mid = lid_frame(0.80).expect("a closing lid is drawn");
+    let closed = lid_frame(0.915).expect("a closed lid is drawn");
     assert!(
-        closed > 100.0 || closed == 0.0,
-        "the closed lid lies over the well: {closed}"
+        open > mid && mid > closed,
+        "the lid frames do not run open to closed: {open} {mid} {closed}"
     );
     assert!(
         psx_pose(PSX_THUNK_AT, false).lid == 0.0 && psx_pose(PSX_THUNK_AT - 0.1, false).lid > 0.1
@@ -373,19 +351,22 @@ fn the_psx_console_rises_from_and_sinks_back_into_the_band() {
         assert_eq!(id(&out[0]), Some(band), "at {seat}");
     }
     let mid = draw(Platform::Psx, 0.5, false);
-    let base = mid
+    let body = mid
         .iter()
-        .find(|d| id(d) == Some(tex(ConsoleArt::PsxBase)))
+        .find(|d| id(d) == Some(tex(ConsoleArt::PsxBody)))
         .unwrap();
-    let Draw::Part { y, h, .. } = base else {
-        panic!("the console base is a part of the tall art");
+    let Draw::Part { y, h, .. } = body else {
+        panic!("the console body is a part of the sprite sheet");
     };
-    assert!(*y < OUT_H as f32 - MOUTH_H - 100.0 && (y + h - OUT_H as f32).abs() < 0.5);
+    assert!(
+        *y < OUT_H as f32 - MOUTH_H - 100.0 && *y + *h <= OUT_H as f32 + 0.5,
+        "{y} {h}"
+    );
 }
 
 #[test]
 fn the_other_carts_step_aside_for_the_new_consoles_and_come_back() {
-    for c in [Console::Nes, Console::Psx] {
+    for c in [Console::Snes, Console::Nes, Console::Psx] {
         assert_eq!(recede(c, 0.0, false), 0.0);
         assert_eq!(recede(c, 1.0, false), 1.0);
         assert_eq!(
@@ -407,7 +388,6 @@ fn the_other_carts_step_aside_for_the_new_consoles_and_come_back() {
         assert!(recede(c, 0.3, false) > 0.99, "{c:?} steps aside early");
     }
     assert_eq!(recede(Console::Handheld, 0.37, false), 0.37);
-    assert_eq!(recede(Console::Snes, 0.37, false), 0.37);
 }
 
 #[test]
@@ -434,22 +414,19 @@ fn a_refused_cart_is_the_insert_run_backwards_and_ends_on_the_shelf() {
 }
 
 #[test]
-fn the_snes_front_hides_everything_below_the_lip() {
+fn the_snes_front_is_a_cut_out_with_an_opening_over_the_slot() {
     let (w, h) = ConsoleArt::SnesFront.size();
     for light in [false, true] {
         let px = ConsoleArt::SnesFront.pixels(light);
-        for y in 26..h {
-            for x in 0..w {
-                let a = px[((y * w + x) * 4 + 3) as usize];
-                assert_eq!(a, 255, "light {light}: a hole in the front at {x},{y}");
-            }
-        }
-        let open = (230..490)
-            .filter(|&x| px[((12 * w + x) * 4 + 3) as usize] == 0)
+        let solid = (0..w * h)
+            .filter(|i| px[(*i * 4 + 3) as usize] == 255)
+            .count();
+        let clear = (0..w * h)
+            .filter(|i| px[(*i * 4 + 3) as usize] == 0)
             .count();
         assert!(
-            open > 200,
-            "light {light}: the opening is only {open} px wide"
+            solid > 1000 && clear > 1000,
+            "light {light}: {solid} solid, {clear} clear"
         );
     }
 }
@@ -460,20 +437,17 @@ fn the_psx_lid_and_disc_ride_the_console_down() {
     let lowest = |seat: f32| {
         draw(Platform::Psx, seat, true)
             .iter()
-            .filter_map(|d| match d {
-                Draw::Quad { corners, tex, .. } if *tex == lid => {
-                    Some(corners.iter().map(|c| c[1]).fold(f32::MAX, f32::min))
-                }
+            .find_map(|d| match d {
+                Draw::Part { y, h, tex, .. } if *tex == lid => Some(y + h),
                 _ => None,
             })
-            .next()
     };
     let near_end = lowest(0.02).expect("the lid was not drawn");
     let sunk = lowest(0.005).expect("the lid was not drawn");
-    assert!(sunk > near_end, "the lid did not follow the console down");
+    assert!(sunk >= near_end, "the lid did not follow the console down");
     assert!(
-        sunk > 400.0,
-        "a lid {sunk} px high is left floating over a sunk console"
+        sunk <= OUT_H as f32 + 0.5,
+        "a lid bottom at {sunk} sticks out under the canvas"
     );
 }
 

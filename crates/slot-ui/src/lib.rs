@@ -1,6 +1,8 @@
 mod art;
 pub use art::{cover, cover_bytes, decode_png_bytes};
 mod bitmaps;
+mod console_art;
+mod console_cam;
 mod console_chrome;
 pub use bitmaps::{
     link_port, link_port_light, slot_back, slot_back_light, slot_front, slot_front_light,

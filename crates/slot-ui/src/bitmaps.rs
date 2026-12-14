@@ -3,6 +3,7 @@ use std::sync::OnceLock;
 use slot_gfx::OUT_W;
 
 use crate::art::decode_png_bytes;
+use crate::console_art::{nes, psx, snes, SHADOW_SIZE};
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum Mould {
@@ -503,19 +504,18 @@ pub(crate) fn button_legend(which: ButtonLegend) -> (&'static [u8], u32, u32) {
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum ConsoleArt {
-    SnesBack,
-    SnesBackOpen,
-    SnesFront,
-    SnesPlugged,
+    SnesBand,
+    SnesBody,
     SnesFlaps,
+    SnesFront,
     NesBand,
-    NesBase,
-    NesFrame,
+    NesBody,
+    NesTray,
+    NesShell,
     NesDoor,
     PsxBand,
-    PsxBase,
+    PsxBody,
     PsxLid,
-    PsxLidUnder,
     PsxShadow,
     Clear,
 }
@@ -530,6 +530,9 @@ macro_rules! console_png {
             ".png"
         ))
     };
+    ($name:literal) => {
+        include_bytes!(concat!("../../../assets/console_", $name, ".png"))
+    };
 }
 
 macro_rules! console_pair {
@@ -538,59 +541,64 @@ macro_rules! console_pair {
     };
 }
 
+macro_rules! console_same {
+    ($name:literal) => {
+        [console_png!($name), console_png!($name)]
+    };
+}
+
 impl ConsoleArt {
-    pub const ALL: [ConsoleArt; 15] = [
-        ConsoleArt::SnesBack,
-        ConsoleArt::SnesBackOpen,
-        ConsoleArt::SnesFront,
-        ConsoleArt::SnesPlugged,
+    pub const ALL: [ConsoleArt; 14] = [
+        ConsoleArt::SnesBand,
+        ConsoleArt::SnesBody,
         ConsoleArt::SnesFlaps,
+        ConsoleArt::SnesFront,
         ConsoleArt::NesBand,
-        ConsoleArt::NesBase,
-        ConsoleArt::NesFrame,
+        ConsoleArt::NesBody,
+        ConsoleArt::NesTray,
+        ConsoleArt::NesShell,
         ConsoleArt::NesDoor,
         ConsoleArt::PsxBand,
-        ConsoleArt::PsxBase,
+        ConsoleArt::PsxBody,
         ConsoleArt::PsxLid,
-        ConsoleArt::PsxLidUnder,
         ConsoleArt::PsxShadow,
         ConsoleArt::Clear,
     ];
 
     pub fn size(self) -> (u32, u32) {
         match self {
-            ConsoleArt::SnesBack
-            | ConsoleArt::SnesBackOpen
-            | ConsoleArt::SnesFront
-            | ConsoleArt::SnesPlugged
+            ConsoleArt::SnesBand
             | ConsoleArt::NesBand
             | ConsoleArt::PsxBand
             | ConsoleArt::Clear => (SLOT_W, SLOT_H),
-            ConsoleArt::SnesFlaps => (276, 14),
-            ConsoleArt::NesBase | ConsoleArt::NesFrame => (SLOT_W, NES_TALL_H),
-            ConsoleArt::NesDoor => (NES_DOOR_W, NES_DOOR_H),
-            ConsoleArt::PsxBase => (SLOT_W, PSX_TALL_H),
-            ConsoleArt::PsxLid | ConsoleArt::PsxLidUnder => (PSX_LID_W, PSX_LID_H),
-            ConsoleArt::PsxShadow => (PSX_SHADOW_W, PSX_SHADOW_H),
+            ConsoleArt::SnesBody => snes::BODY_SIZE,
+            ConsoleArt::SnesFlaps => snes::FLAPS_SIZE,
+            ConsoleArt::SnesFront => snes::FRONT_SIZE,
+            ConsoleArt::NesBody => nes::BODY_SIZE,
+            ConsoleArt::NesTray => nes::TRAY_SIZE,
+            ConsoleArt::NesShell => nes::SHELL_SIZE,
+            ConsoleArt::NesDoor => nes::DOOR_SIZE,
+            ConsoleArt::PsxBody => psx::BODY_SIZE,
+            ConsoleArt::PsxLid => psx::LID_SIZE,
+            ConsoleArt::PsxShadow => SHADOW_SIZE,
         }
     }
 
     fn pngs(self) -> Option<[&'static [u8]; 2]> {
         Some(match self {
-            ConsoleArt::SnesBack => console_pair!("snes_back"),
-            ConsoleArt::SnesBackOpen => console_pair!("snes_back_open"),
-            ConsoleArt::SnesFront => console_pair!("snes_front"),
-            ConsoleArt::SnesPlugged => console_pair!("snes_plugged"),
-            ConsoleArt::SnesFlaps => console_pair!("snes_flaps"),
+            ConsoleArt::SnesBand => console_pair!("snes_band"),
+            ConsoleArt::SnesBody => console_same!("snes_body"),
+            ConsoleArt::SnesFlaps => console_same!("snes_flaps"),
+            ConsoleArt::SnesFront => console_same!("snes_front"),
             ConsoleArt::NesBand => console_pair!("nes_band"),
-            ConsoleArt::NesBase => console_pair!("nes_base"),
-            ConsoleArt::NesFrame => console_pair!("nes_frame"),
-            ConsoleArt::NesDoor => console_pair!("nes_door"),
+            ConsoleArt::NesBody => console_same!("nes_body"),
+            ConsoleArt::NesTray => console_same!("nes_tray"),
+            ConsoleArt::NesShell => console_same!("nes_shell"),
+            ConsoleArt::NesDoor => console_same!("nes_door"),
             ConsoleArt::PsxBand => console_pair!("psx_band"),
-            ConsoleArt::PsxBase => console_pair!("psx_base"),
-            ConsoleArt::PsxLid => console_pair!("psx_lid"),
-            ConsoleArt::PsxLidUnder => console_pair!("psx_lid_under"),
-            ConsoleArt::PsxShadow => console_pair!("psx_shadow"),
+            ConsoleArt::PsxBody => console_same!("psx_body"),
+            ConsoleArt::PsxLid => console_same!("psx_lid"),
+            ConsoleArt::PsxShadow => console_same!("psx_shadow"),
             ConsoleArt::Clear => return None,
         })
     }
@@ -607,12 +615,3 @@ impl ConsoleArt {
         }
     }
 }
-
-pub const NES_TALL_H: u32 = 154;
-pub const NES_DOOR_W: u32 = 320;
-pub const NES_DOOR_H: u32 = 112;
-pub const PSX_TALL_H: u32 = 214;
-pub const PSX_LID_W: u32 = 356;
-pub const PSX_LID_H: u32 = 180;
-pub const PSX_SHADOW_W: u32 = 340;
-pub const PSX_SHADOW_H: u32 = 170;
