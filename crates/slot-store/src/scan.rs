@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -26,6 +26,7 @@ impl Cart {
                     self.code = code;
                 }
             }
+            Platform::Snes | Platform::Nes | Platform::Psx => {}
             _ => {
                 if let Some(title) = crate::gb::title(&self.rom) {
                     self.title = title;
@@ -83,12 +84,14 @@ fn scan_of(root: &Path, platforms: &[Platform]) -> Result<Vec<Cart>, StoreError>
         };
         let labels_dir = root.join("Labels").join(platform.dir_name());
         let labels = listing(&labels_dir);
+        let entries: Vec<_> = entries.flatten().collect();
+        let playlisted = playlisted(&entries);
         for entry in entries {
-            let Ok(entry) = entry else {
-                continue;
-            };
             let rom = entry.path();
             if is_hidden(&rom) || !platform.accepts(&rom) || !is_file(&entry) {
+                continue;
+            }
+            if playlisted.contains(&entry.file_name().to_string_lossy().to_lowercase()) {
                 continue;
             }
             let Some(stem) = rom.file_stem().and_then(|s| s.to_str()) else {
@@ -114,6 +117,26 @@ fn scan_of(root: &Path, platforms: &[Platform]) -> Result<Vec<Cart>, StoreError>
     });
     tell_twins_apart(&mut carts);
     Ok(carts)
+}
+
+fn playlisted(entries: &[std::fs::DirEntry]) -> HashSet<String> {
+    entries
+        .iter()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.extension()
+                .is_some_and(|x| x.eq_ignore_ascii_case("m3u"))
+        })
+        .filter_map(|p| std::fs::read_to_string(p).ok())
+        .flat_map(|text| {
+            text.lines()
+                .map(|l| l.trim())
+                .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                .filter_map(|l| Path::new(l).file_name())
+                .map(|n| n.to_string_lossy().to_lowercase())
+                .collect::<Vec<_>>()
+        })
+        .collect()
 }
 
 fn tell_twins_apart(carts: &mut [Cart]) {

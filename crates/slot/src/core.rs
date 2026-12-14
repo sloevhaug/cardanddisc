@@ -208,6 +208,7 @@ pub fn colour_option(
     match which {
         #[cfg(feature = "nds")]
         Core::Dsperate => None,
+        Core::Snes9x | Core::Fceumm | Core::PcsxRearmed => None,
         Core::Mgba => Some((
             "mgba_color_correction",
             if on && platform == Platform::Gb {
@@ -257,19 +258,21 @@ pub fn sunlight_at(local_secs: i64) -> u8 {
     (SUNLIGHT_NOON * (360 - from_noon) / 360).max(0) as u8
 }
 
-pub fn blending_off(which: Core) -> (&'static str, &'static str) {
+pub fn blending_off(which: Core) -> Option<(&'static str, &'static str)> {
     match which {
-        Core::Mgba => ("mgba_interframe_blending", "OFF"),
-        Core::Gpsp => ("gpsp_frame_mixing", "disabled"),
-        Core::Gambatte => ("gambatte_mix_frames", "disabled"),
+        Core::Mgba => Some(("mgba_interframe_blending", "OFF")),
+        Core::Gpsp => Some(("gpsp_frame_mixing", "disabled")),
+        Core::Gambatte => Some(("gambatte_mix_frames", "disabled")),
         #[cfg(feature = "nds")]
-        Core::Dsperate => ("dsperate_blending", "off"),
+        Core::Dsperate => Some(("dsperate_blending", "off")),
+        Core::Snes9x | Core::Fceumm | Core::PcsxRearmed => None,
     }
 }
 
 pub fn apply_blending_off(core: &mut LibretroCore, which: Core) {
-    let (key, value) = blending_off(which);
-    core.set_option(key, value);
+    if let Some((key, value)) = blending_off(which) {
+        core.set_option(key, value);
+    }
 }
 
 pub fn apply_link_options(core: &mut LibretroCore, which: Core, player: u8) {
@@ -388,7 +391,7 @@ mod tests {
     fn gambatte_spells_blending_off_and_color_correction() {
         assert_eq!(
             blending_off(Core::Gambatte),
-            ("gambatte_mix_frames", "disabled")
+            Some(("gambatte_mix_frames", "disabled"))
         );
         assert_eq!(
             colour_option(Core::Gambatte, Platform::Gbc, true),
@@ -408,9 +411,12 @@ mod tests {
     fn each_core_spells_frame_blending_off_its_own_way() {
         assert_eq!(
             blending_off(Core::Mgba),
-            ("mgba_interframe_blending", "OFF")
+            Some(("mgba_interframe_blending", "OFF"))
         );
-        assert_eq!(blending_off(Core::Gpsp), ("gpsp_frame_mixing", "disabled"));
+        assert_eq!(
+            blending_off(Core::Gpsp),
+            Some(("gpsp_frame_mixing", "disabled"))
+        );
     }
 
     #[test]

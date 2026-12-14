@@ -249,6 +249,7 @@ impl GameButton {
             Platform::Gb | Platform::Gbc => &GameButton::GAME_BOY,
             #[cfg(feature = "nds")]
             Platform::Nds => &GameButton::ALL,
+            Platform::Snes | Platform::Nes | Platform::Psx => &GameButton::ALL,
         }
     }
 

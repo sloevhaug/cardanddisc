@@ -4417,6 +4417,7 @@ impl App {
             Platform::Gba | Platform::Gbav => Shader::Grid,
             #[cfg(feature = "nds")]
             Platform::Nds => Shader::Off,
+            Platform::Snes | Platform::Nes | Platform::Psx => Shader::Off,
             Platform::Gb | Platform::Gbc => Shader::Simpletex,
         }
     }
@@ -4446,6 +4447,7 @@ impl App {
             Platform::Gba | Platform::Gbav => self.state.colour_correction_gba,
             #[cfg(feature = "nds")]
             Platform::Nds => false,
+            Platform::Snes | Platform::Nes | Platform::Psx => false,
             Platform::Gb => self.state.colour_correction_gb,
             Platform::Gbc => self.state.colour_correction_gbc,
         }
@@ -6307,6 +6309,7 @@ impl App {
                 Platform::Gba | Platform::Gbav => QuickRow::GbaColourCorrection,
                 #[cfg(feature = "nds")]
                 Platform::Nds => QuickRow::GbaColourCorrection,
+                Platform::Snes | Platform::Nes | Platform::Psx => return true,
                 Platform::Gb => QuickRow::GbColourCorrection,
                 Platform::Gbc => QuickRow::GbcColourCorrection,
             };
@@ -12246,7 +12249,7 @@ impl App {
             return;
         };
         let (scale, well) = match scene.cart.platform {
-            Platform::Gba | Platform::Gbav => (
+            Platform::Gba | Platform::Gbav | Platform::Snes => (
                 1.0,
                 [
                     slot_ui::LABEL_X,
@@ -12265,7 +12268,7 @@ impl App {
                     slot_ui::DS_LABEL_H,
                 ],
             ),
-            Platform::Gb => (
+            Platform::Gb | Platform::Nes | Platform::Psx => (
                 0.72,
                 [
                     slot_ui::GB_LABEL_X,
@@ -15406,7 +15409,7 @@ struct OverlayScan {
 
 pub fn overlay_slot(platform: Platform) -> usize {
     match platform {
-        Platform::Gba | Platform::Gbav => 0,
+        Platform::Gba | Platform::Gbav | Platform::Snes | Platform::Nes | Platform::Psx => 0,
         Platform::Gb => 1,
         Platform::Gbc => 2,
         #[cfg(feature = "nds")]

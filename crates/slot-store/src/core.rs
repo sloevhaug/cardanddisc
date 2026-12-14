@@ -13,13 +13,31 @@ pub enum Core {
     Gambatte,
     #[cfg(feature = "nds")]
     Dsperate,
+    Snes9x,
+    Fceumm,
+    PcsxRearmed,
 }
 
 impl Core {
     #[cfg(not(feature = "nds"))]
-    pub const ALL: [Core; 3] = [Core::Mgba, Core::Gpsp, Core::Gambatte];
+    pub const ALL: [Core; 6] = [
+        Core::Mgba,
+        Core::Gpsp,
+        Core::Gambatte,
+        Core::Snes9x,
+        Core::Fceumm,
+        Core::PcsxRearmed,
+    ];
     #[cfg(feature = "nds")]
-    pub const ALL: [Core; 4] = [Core::Mgba, Core::Gpsp, Core::Gambatte, Core::Dsperate];
+    pub const ALL: [Core; 7] = [
+        Core::Mgba,
+        Core::Gpsp,
+        Core::Gambatte,
+        Core::Dsperate,
+        Core::Snes9x,
+        Core::Fceumm,
+        Core::PcsxRearmed,
+    ];
 
     pub fn as_str(&self) -> &'static str {
         match self {
@@ -28,6 +46,9 @@ impl Core {
             Core::Gambatte => "gambatte",
             #[cfg(feature = "nds")]
             Core::Dsperate => "dsperate",
+            Core::Snes9x => "snes9x",
+            Core::Fceumm => "fceumm",
+            Core::PcsxRearmed => "pcsx_rearmed",
         }
     }
 
@@ -42,6 +63,9 @@ impl Core {
             Core::Gambatte => "Gambatte",
             #[cfg(feature = "nds")]
             Core::Dsperate => "DSperate",
+            Core::Snes9x => "Snes9x",
+            Core::Fceumm => "FCEUmm",
+            Core::PcsxRearmed => "PCSX ReARMed",
         }
     }
 
@@ -52,6 +76,9 @@ impl Core {
             "gambatte" => Some(Core::Gambatte),
             #[cfg(feature = "nds")]
             "dsperate" => Some(Core::Dsperate),
+            "snes9x" => Some(Core::Snes9x),
+            "fceumm" => Some(Core::Fceumm),
+            "pcsx_rearmed" => Some(Core::PcsxRearmed),
             _ => None,
         }
     }
@@ -60,6 +87,10 @@ impl Core {
         match self {
             #[cfg(feature = "nds")]
             _ if platform == Platform::Nds => self == Core::Dsperate,
+            Core::Snes9x => platform == Platform::Snes,
+            Core::Fceumm => platform == Platform::Nes,
+            Core::PcsxRearmed => platform == Platform::Psx,
+            _ if matches!(platform, Platform::Snes | Platform::Nes | Platform::Psx) => false,
             Core::Mgba => true,
             Core::Gpsp => platform.hardware() == Platform::Gba,
             Core::Gambatte => matches!(platform, Platform::Gb | Platform::Gbc),
@@ -74,6 +105,9 @@ impl Core {
             Platform::Gb | Platform::Gbc => [Core::Mgba, Core::Gambatte],
             #[cfg(feature = "nds")]
             Platform::Nds => [Core::Dsperate, Core::Dsperate],
+            Platform::Snes => [Core::Snes9x, Core::Snes9x],
+            Platform::Nes => [Core::Fceumm, Core::Fceumm],
+            Platform::Psx => [Core::PcsxRearmed, Core::PcsxRearmed],
         }
     }
 }
@@ -97,6 +131,9 @@ pub fn core_for_platform(root: &Path, stem: &str, platform: Platform, gb_core: C
             Platform::Gb | Platform::Gbc if gb_core.runs(platform) => gb_core,
             #[cfg(feature = "nds")]
             Platform::Nds => Core::Dsperate,
+            Platform::Snes => Core::Snes9x,
+            Platform::Nes => Core::Fceumm,
+            Platform::Psx => Core::PcsxRearmed,
             _ => Core::Mgba,
         })
 }

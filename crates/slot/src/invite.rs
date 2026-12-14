@@ -43,6 +43,7 @@ fn core_byte(core: Core) -> u8 {
         Core::Gambatte => 3,
         #[cfg(feature = "nds")]
         Core::Dsperate => 0,
+        Core::Snes9x | Core::Fceumm | Core::PcsxRearmed => 0,
     }
 }
 
@@ -62,6 +63,7 @@ fn platform_byte(platform: Platform) -> u8 {
         Platform::Gba | Platform::Gbav => 3,
         #[cfg(feature = "nds")]
         Platform::Nds => 0,
+        Platform::Snes | Platform::Nes | Platform::Psx => 0,
     }
 }
 

@@ -9,18 +9,32 @@ pub enum Platform {
     Gbav,
     #[cfg(feature = "nds")]
     Nds,
+    Snes,
+    Nes,
+    Psx,
 }
 
 impl Platform {
     #[cfg(not(feature = "nds"))]
-    pub const ALL: [Platform; 4] = [Platform::Gba, Platform::Gbav, Platform::Gbc, Platform::Gb];
+    pub const ALL: [Platform; 7] = [
+        Platform::Gba,
+        Platform::Gbav,
+        Platform::Gbc,
+        Platform::Gb,
+        Platform::Snes,
+        Platform::Nes,
+        Platform::Psx,
+    ];
     #[cfg(feature = "nds")]
-    pub const ALL: [Platform; 5] = [
+    pub const ALL: [Platform; 8] = [
         Platform::Nds,
         Platform::Gba,
         Platform::Gbav,
         Platform::Gbc,
         Platform::Gb,
+        Platform::Snes,
+        Platform::Nes,
+        Platform::Psx,
     ];
 
     pub fn name(self) -> &'static str {
@@ -31,6 +45,9 @@ impl Platform {
             Platform::Gbav => "Game Boy Advance Video",
             #[cfg(feature = "nds")]
             Platform::Nds => "Nintendo DS",
+            Platform::Snes => "Super Nintendo",
+            Platform::Nes => "Nintendo Entertainment System",
+            Platform::Psx => "PlayStation",
         }
     }
 
@@ -42,6 +59,9 @@ impl Platform {
             Platform::Gbav => "GBAV",
             #[cfg(feature = "nds")]
             Platform::Nds => "NDS",
+            Platform::Snes => "SNES",
+            Platform::Nes => "NES",
+            Platform::Psx => "PSX",
         }
     }
 
@@ -58,6 +78,9 @@ impl Platform {
             Platform::Gb | Platform::Gbc => &["gb", "gbc"],
             #[cfg(feature = "nds")]
             Platform::Nds => &["nds"],
+            Platform::Snes => &["sfc", "smc"],
+            Platform::Nes => &["nes"],
+            Platform::Psx => &["chd", "cue", "pbp", "m3u"],
         }
     }
 
@@ -67,6 +90,9 @@ impl Platform {
             Platform::Gb | Platform::Gbc => (160, 144),
             #[cfg(feature = "nds")]
             Platform::Nds => (256, 192),
+            Platform::Snes => (256, 224),
+            Platform::Nes => (256, 240),
+            Platform::Psx => (320, 240),
         }
     }
 

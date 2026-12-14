@@ -259,6 +259,7 @@ impl Blending {
             Core::Mgba | Core::Gpsp | Core::Gambatte => &Blending::ALL,
             #[cfg(feature = "nds")]
             Core::Dsperate => &[Blending::Off],
+            Core::Snes9x | Core::Fceumm | Core::PcsxRearmed => &[Blending::Off],
         }
     }
 

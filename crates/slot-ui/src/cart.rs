@@ -86,9 +86,10 @@ const DS_LABEL: (u32, u32, u32, u32) = (DS_LABEL_X, DS_LABEL_Y, DS_LABEL_W, DS_L
 
 pub fn folder_gb_shell(cart: &Cart) -> Option<GbShell> {
     match cart.platform {
-        Platform::Gba | Platform::Gbav => None,
+        Platform::Gba | Platform::Gbav | Platform::Snes => None,
         #[cfg(feature = "nds")]
         Platform::Nds => None,
+        Platform::Nes | Platform::Psx => Some(GbShell::Notched),
         Platform::Gb | Platform::Gbc => Some(match cart.shell.map(|c| c.outline) {
             Some(Outline::Notched) => GbShell::Notched,
             Some(Outline::Rounded) => GbShell::Rounded,
@@ -111,9 +112,10 @@ pub fn shelf_shape(cart: &Cart) -> (Option<GbShell>, bool) {
     let shell = crate::shell::indexed_shell(cart);
     let outline = cart.shell.map(|c| c.outline);
     let shape = match (cart.platform, outline) {
-        (Platform::Gba | Platform::Gbav, _) => None,
+        (Platform::Gba | Platform::Gbav | Platform::Snes, _) => None,
         #[cfg(feature = "nds")]
         (Platform::Nds, _) => None,
+        (Platform::Nes | Platform::Psx, _) => Some(GbShell::Notched),
         (_, Some(Outline::Notched)) => Some(GbShell::Notched),
         (_, Some(Outline::Rounded)) => Some(GbShell::Rounded),
         _ => match slot_store::header_index::peek_gb_header(&cart.rom).flatten() {
@@ -127,9 +129,10 @@ pub fn shelf_shape(cart: &Cart) -> (Option<GbShell>, bool) {
 
 pub fn gb_shell_of(cart: &Cart) -> Option<GbShell> {
     match cart.platform {
-        Platform::Gba | Platform::Gbav => None,
+        Platform::Gba | Platform::Gbav | Platform::Snes => None,
         #[cfg(feature = "nds")]
         Platform::Nds => None,
+        Platform::Nes | Platform::Psx => Some(GbShell::Notched),
         Platform::Gb | Platform::Gbc => Some(match cart.shell.map(|c| c.outline) {
             Some(Outline::Notched) => GbShell::Notched,
             Some(Outline::Rounded) => GbShell::Rounded,
@@ -211,22 +214,24 @@ const GB_SEATED_H: u32 = 259;
 
 pub fn seated_box(platform: Platform) -> (u32, u32) {
     match platform {
-        Platform::Gba | Platform::Gbav => (SEATED_W, SEATED_H),
+        Platform::Gba | Platform::Gbav | Platform::Snes => (SEATED_W, SEATED_H),
         #[cfg(feature = "nds")]
         Platform::Nds => (
             (SEATED_H * bitmaps::DS_CART_W + bitmaps::DS_CART_H / 2) / bitmaps::DS_CART_H,
             SEATED_H,
         ),
-        Platform::Gb | Platform::Gbc => (SEATED_W, GB_SEATED_H),
+        Platform::Gb | Platform::Gbc | Platform::Nes | Platform::Psx => (SEATED_W, GB_SEATED_H),
     }
 }
 
 pub fn cart_box(platform: Platform) -> (u32, u32) {
     let s = spec(match platform {
-        Platform::Gba | Platform::Gbav => Shape::Gba,
+        Platform::Gba | Platform::Gbav | Platform::Snes => Shape::Gba,
         #[cfg(feature = "nds")]
         Platform::Nds => Shape::Ds,
-        Platform::Gb | Platform::Gbc => Shape::Gb(GbShell::Notched),
+        Platform::Gb | Platform::Gbc | Platform::Nes | Platform::Psx => {
+            Shape::Gb(GbShell::Notched)
+        }
     });
     (s.w, s.h)
 }
