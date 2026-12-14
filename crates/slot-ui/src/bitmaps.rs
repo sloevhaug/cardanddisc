@@ -53,6 +53,7 @@ const GBA_CART_PNG: &[u8] = include_bytes!("../../../assets/gba_cart.png");
 const GB_CART_PNG: &[u8] = include_bytes!("../../../assets/gb_cart.png");
 const GBC_CART_PNG: &[u8] = include_bytes!("../../../assets/gbc_cart.png");
 const SNES_CART_PNG: &[u8] = include_bytes!("../../../assets/snes_cart.png");
+const SNES_LABEL_PNG: &[u8] = include_bytes!("../../../assets/snes_cart_label.png");
 const SNES_GLOSS_PNG: &[u8] = include_bytes!("../../../assets/snes_cart_gloss.png");
 const NES_GLOSS_PNG: &[u8] = include_bytes!("../../../assets/nes_cart_gloss.png");
 const NES_CART_PNG: &[u8] = include_bytes!("../../../assets/nes_cart.png");
@@ -167,6 +168,12 @@ pub fn gbc_cart() -> &'static [u8] {
 pub fn snes_cart() -> &'static [u8] {
     static P: OnceLock<Vec<u8>> = OnceLock::new();
     load(SNES_CART_PNG, SNES_CART_W, SNES_CART_H, &P)
+}
+
+/// The rounded outline of the SNES cart's label panel, as alpha.
+pub fn snes_cart_label() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(SNES_LABEL_PNG, SNES_CART_W, SNES_CART_H, &P)
 }
 
 /// The shadow and glare drawn over a SNES cart's label.
@@ -527,7 +534,6 @@ pub enum ConsoleArt {
     SnesBody,
     SnesFlaps,
     SnesFront,
-    SnesCartTop,
     NesBand,
     NesBody,
     NesTray,
@@ -570,12 +576,11 @@ macro_rules! console_same {
 }
 
 impl ConsoleArt {
-    pub const ALL: [ConsoleArt; 17] = [
+    pub const ALL: [ConsoleArt; 16] = [
         ConsoleArt::SnesBand,
         ConsoleArt::SnesBody,
         ConsoleArt::SnesFlaps,
         ConsoleArt::SnesFront,
-        ConsoleArt::SnesCartTop,
         ConsoleArt::NesBand,
         ConsoleArt::NesBody,
         ConsoleArt::NesTray,
@@ -599,7 +604,6 @@ impl ConsoleArt {
             ConsoleArt::SnesBody => snes::BODY_SIZE,
             ConsoleArt::SnesFlaps => snes::FLAPS_SIZE,
             ConsoleArt::SnesFront => snes::FRONT_SIZE,
-            ConsoleArt::SnesCartTop => cart_art::snes::TOP_SIZE,
             ConsoleArt::NesBody => nes::BODY_SIZE,
             ConsoleArt::NesTray => nes::TRAY_SIZE,
             ConsoleArt::NesShell => nes::SHELL_SIZE,
@@ -618,7 +622,6 @@ impl ConsoleArt {
             ConsoleArt::SnesBody => console_same!("snes_body"),
             ConsoleArt::SnesFlaps => console_same!("snes_flaps"),
             ConsoleArt::SnesFront => console_same!("snes_front"),
-            ConsoleArt::SnesCartTop => console_same!("snes_cart_top"),
             ConsoleArt::NesBand => console_pair!("nes_band"),
             ConsoleArt::NesBody => console_same!("nes_body"),
             ConsoleArt::NesTray => console_same!("nes_tray"),

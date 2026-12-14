@@ -45,7 +45,7 @@ Pack the sprites, build the dock strips and regenerate the Rust table:
 
 This writes `assets/console_*.png` and `crates/slot-ui/src/console_art.rs`, and prints the texture memory.
 `python3 -I pack.py carts` packs only the cartridge and case sprites (`assets/snes_cart*.png`, `assets/nes_cart*.png`,
-`assets/console_*_cart_top.png`, `assets/psx_case*.png`, `assets/console_psx_*.png`) into `crates/slot-ui/src/cart_art.rs`,
+`assets/snes_cart_label.png`, `assets/psx_case*.png`, `assets/console_psx_*.png`) into `crates/slot-ui/src/cart_art.rs`,
 so the console layers need not be rendered again.
 
 ## How it fits together
@@ -78,8 +78,9 @@ soft studio light, so the app can paste the game's label over it as a plain rect
   `pack.py` emits it, with the sprite size, as `CART_LABEL` and `CART_SIZE` in `cart_art.rs`; `cart.rs` takes its
   label constants from there.
 - The gloss overlay (recess shadow, edge light, a faint glare) is drawn from the label rectangle in `pack.py`.
-- The SNES cart also gets `console_snes_cart_top.png`, its upper edge seen from straight above. `console_chrome.rs`
-  draws it along the face's top edge as the cart goes into the slot, so the cart has thickness.
+- The SNES is rendered 14 degrees from above (orthographic) so its raised shoulders, top notches and curved bottom are in the alpha silhouette and its top
+  bevel reads. The label is the model's whole recessed panel (rounded corners in `assets/snes_cart_label.png`). The NES
+  label is cropped 14 px below the top edge, where the model's label wraps over it.
 
 ## PS1 jewel case
 

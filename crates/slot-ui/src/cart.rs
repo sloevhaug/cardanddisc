@@ -9,7 +9,7 @@ use crate::cart_art;
 use crate::shell::{shell_for, Finish, Shell};
 use crate::silhouette::{
     cart_mask, case_mask, disc_mask, disc_print_mask, gb_cart_mask, nes_cart_mask, snes_cart_mask,
-    GbShell,
+    snes_label_mask, GbShell,
 };
 use crate::text;
 
@@ -280,7 +280,7 @@ fn spec(shape: Shape) -> Spec {
             h: SNES_CART_H,
             label: (SNES_LABEL_X, SNES_LABEL_Y, SNES_LABEL_W, SNES_LABEL_H),
             title: (SNES_LABEL_X, SNES_LABEL_Y, SNES_LABEL_W, SNES_LABEL_H),
-            ring: None,
+            ring: Some(snes_label_mask()),
             over: Some(bitmaps::snes_cart_gloss()),
             mask: snes_cart_mask(),
             mould: Mould::Snes,

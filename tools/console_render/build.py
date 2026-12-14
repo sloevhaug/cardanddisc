@@ -292,11 +292,10 @@ def render_snes():
 
 def render_cart(kind):
     """The cartridge's flat face for the shelf, with its label rectangle, from the supplied model."""
-    face, rect, ext, top = cart_mod.sprite(kind, SAMPLES)
+    face, rect, ext, label = cart_mod.sprite(kind, SAMPLES)
     os.makedirs(CACHE, exist_ok=True)
     np.save(os.path.join(CACHE, f"{kind}_cart.npy"), face.astype(np.float32))
-    if top is not None:
-        np.save(os.path.join(CACHE, f"{kind}_cart_top.npy"), top.astype(np.float32))
+    np.save(os.path.join(CACHE, f"{kind}_label.npy"), label.astype(np.float32))
     with open(os.path.join(CACHE, f"{kind}_cart.json"), "w") as f:
         json.dump({"label": list(rect), "mm": [float(v) for v in ext]}, f)
 

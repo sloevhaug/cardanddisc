@@ -72,12 +72,12 @@ fn radius(x: u32, y: u32) -> f32 {
 
 #[test]
 fn the_new_shapes_have_their_real_proportions() {
-    assert_eq!(cart_box(Platform::Snes), (360, 216));
+    assert_eq!(cart_box(Platform::Snes), (360, 223));
     assert_eq!(cart_box(Platform::Nes), (298, 333));
     assert_eq!(cart_box(Platform::Psx), (379, 333));
     let snes = SNES_CART_W as f32 / SNES_CART_H as f32;
     let nes = NES_CART_W as f32 / NES_CART_H as f32;
-    assert!((snes - 156.0 / 93.7).abs() < 0.02, "SNES aspect {snes:.3}");
+    assert!((snes - 156.0 / 96.7).abs() < 0.02, "SNES aspect {snes:.3}");
     assert!((nes - 119.2 / 133.4).abs() < 0.02, "NES aspect {nes:.3}");
     const { assert!(NES_CART_H <= GB_CART_H) };
 }
@@ -130,21 +130,20 @@ fn the_cart_label_is_inside_the_silhouette_and_inside_its_well() {
 }
 
 #[test]
-fn the_snes_cart_is_a_slab_with_its_corners_nearly_square() {
+fn the_snes_outline_follows_the_model_not_its_bounding_box() {
     let face = solid(Platform::Snes);
-    for (x, y) in [
-        (0, 0),
-        (face.w - 1, 0),
-        (0, face.h - 1),
-        (face.w - 1, face.h - 1),
-    ] {
-        assert!(at(&face, x, y)[3] > 128, "corner {x},{y}");
+    let (w, h) = (face.w, face.h);
+    for (x, y) in [(0, 0), (0, h - 1), (w - 1, h - 1)] {
+        assert!(at(&face, x, y)[3] < 128, "corner {x},{y} is filled");
     }
-    assert_eq!(at(&face, face.w / 2, face.h / 2)[3], 255);
-    assert_eq!(
-        at(&face, 2, SNES_CART_H - 8)[3],
-        255,
-        "no narrower connector lip"
+    assert_eq!(at(&face, w / 2, h / 2)[3], 255);
+    assert!(
+        at(&face, w / 2, h - 1)[3] > 128,
+        "the curved bottom is lowest in the middle"
+    );
+    assert!(
+        at(&face, w / 2, 0)[3] > 128,
+        "the raised top is highest in the middle"
     );
 }
 
@@ -373,7 +372,7 @@ fn the_heart_hangs_inside_each_shape() {
 fn each_shadow_matches_its_silhouette() {
     let snes = snes_cart_shadow();
     assert_eq!((snes.w, snes.h), (SNES_CART_W, SNES_CART_H));
-    assert!(at(&snes, 0, 0)[3] > 128, "a slab: the corner is covered");
+    assert!(at(&snes, 0, 0)[3] < 128, "the corner follows the outline");
     assert_eq!(at(&snes, SNES_CART_W / 2, SNES_CART_H / 2)[3], 255);
     let nes = nes_cart_shadow();
     assert_eq!((nes.w, nes.h), (NES_CART_W, NES_CART_H));
@@ -402,4 +401,18 @@ fn a_snes_cart_sits_on_the_gba_baseline_and_taller_shapes_are_centred() {
             "{h} should sit lower than a GBA cart"
         );
     }
+}
+
+#[test]
+fn the_snes_label_fills_its_panel_with_rounded_corners() {
+    let face = solid(Platform::Snes);
+    let (x, y, w, h) = rect_of(Platform::Snes);
+    assert!(
+        w > SNES_CART_W * 2 / 3 && h > SNES_CART_H * 2 / 5,
+        "{w}x{h}"
+    );
+    let near = |px: [u8; 4]| (px[0] as i32 - MAGENTA[0] as i32).abs() < 40;
+    assert!(near(at(&face, x + w / 2, y + h / 2)));
+    assert!(near(at(&face, x + 12, y + 12)));
+    assert!(!near(at(&face, x, y)), "the panel's corner is rounded off");
 }

@@ -573,21 +573,6 @@ impl ConsoleChrome<'_> {
         let cart_alpha = if seat >= 1.0 && !held { chrome } else { 1.0 };
         let shape = Shape::Quad(corners, [0.0, 0.0, 1.0, 1.0]);
         self.layers(shape.clone(), cart_alpha, out);
-        let back = cam.project([hold[0], hold[1] + snes::CART_T, hold[2]]);
-        let near = cam.project(hold);
-        let lift = [(back[0] - near[0]) * k, (back[1] - near[1]) * k];
-        let [tl, tr, ..] = corners;
-        out.push(Draw::Quad {
-            corners: [
-                [tl[0] + lift[0], tl[1] + lift[1]],
-                [tr[0] + lift[0], tr[1] + lift[1]],
-                tr,
-                tl,
-            ],
-            tex: self.faces.get(ConsoleArt::SnesCartTop),
-            uv: [0.0, 0.0, 1.0, 1.0],
-            alpha: cart_alpha,
-        });
         self.alert_on(shape, out);
         let front = if self.over { chrome } else { slot_alpha };
         let overlay = (ConsoleArt::SnesFront, snes::FRONT_SIZE);

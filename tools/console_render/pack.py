@@ -288,16 +288,15 @@ def pack_carts():
             meta = json.load(f)
         h, w = face.shape[:2]
         png(os.path.join(ASSETS, f"{kind}_cart.png"), face)
-        png(os.path.join(ASSETS, f"{kind}_cart_gloss.png"), gloss(w, h, meta["label"]))
-        top = os.path.join(CACHE, f"{kind}_cart_top.npy")
-        top_size = None
-        if os.path.exists(top):
-            edge = np.load(top)
-            png(os.path.join(ASSETS, f"console_{kind}_cart_top.png"), edge)
-            top_size = (edge.shape[1], edge.shape[0])
+        sheen = gloss(w, h, meta["label"])
+        if kind == "snes":
+            x0, y0, lw, lh = meta["label"]
+            mask = np.zeros((h, w, 4), np.float32)
+            mask[y0 : y0 + lh, x0 : x0 + lw, 3] = np.load(os.path.join(CACHE, "snes_label.npy"))
+            png(os.path.join(ASSETS, "snes_cart_label.png"), mask)
+            sheen[..., 3] *= mask[..., 3]
+        png(os.path.join(ASSETS, f"{kind}_cart_gloss.png"), sheen)
         out.append(f"pub mod {kind} {{\n")
-        if top_size:
-            out.append(f"    pub const TOP_SIZE: (u32, u32) = ({top_size[0]}, {top_size[1]});\n")
         out.append(f"    pub const CART_SIZE: (u32, u32) = ({w}, {h});\n")
         out.append("    pub const CART_LABEL: [u32; 4] = [%d, %d, %d, %d];\n" % tuple(meta["label"]))
         if kind == "nes":

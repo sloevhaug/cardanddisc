@@ -20,9 +20,10 @@ from common import *
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 MODELS = os.path.join(ROOT, "models")
 
+NES_MARGIN_PX = 14
 BLANK = (0.80, 0.79, 0.75)
 CARTS = {
-    "snes": {"file": "snes_cart.glb", "width": 156.0, "sprite_w": 360},
+    "snes": {"file": "snes_cart.glb", "width": 156.0, "sprite_w": 360, "elev": 14.0},
     "nes": {"file": "nes_cart.glb", "height": 133.4, "sprite_h": 333},
 }
 
@@ -46,27 +47,21 @@ def _base_image(mat):
 
 
 def paint_snes(img):
-    """Keep the PAL black surround, clear the white panel to a blank label, drop the logos and the
-    'PAL VERSION' text. Returns the panel's texel mask (rows from the bottom, as Blender stores them)."""
+    """Clear the whole recessed black panel, rounded corners included, to a blank label and drop the logos and
+    the 'PAL VERSION' text. Returns the panel's texel mask (rows from the bottom, as Blender stores them)."""
     a = _pixels(img)
     h, w = a.shape[:2]
-    lum = a[..., :3].mean(axis=2)
     top = a[h // 2 :, : w // 2]
-    tl = top[..., :3].mean(axis=2)
-    black = tl < 0.12
+    black = top[..., :3].mean(axis=2) < 0.12
     ys, xs = np.nonzero(black)
-    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-    region = np.zeros((h, w), bool)
-    region[h // 2 + y0 : h // 2 + y1, x0:x1] = True
-    bright = (lum > 0.55) & region
-    cols = np.nonzero(bright.sum(axis=0) > (y1 - y0) * 0.5)[0]
-    px0, px1 = cols.min(), cols.max() + 1
-    rows = np.nonzero(bright[:, px0:px1].sum(axis=1) > (px1 - px0) * 0.5)[0]
-    py0, py1 = rows.min(), rows.max() + 1
+    y0, y1, x0, x1 = ys.min() + h // 2, ys.max() + 1 + h // 2, xs.min(), xs.max() + 1
+    plastic = np.median(a[::16, ::16, :3].reshape(-1, 3), axis=0)
+    inside = np.abs(a[..., :3] - plastic).max(axis=2) > 0.1
     panel = np.zeros((h, w), bool)
-    panel[py0:py1, px0:px1] = True
-    ink = region & ~panel & (lum > 0.18)
-    a[ink, :3] = 0.0
+    for y in range(y0, y1):
+        cols = np.nonzero(inside[y, x0:x1])[0]
+        if len(cols):
+            panel[y, x0 + cols.min() : x0 + cols.max() + 1] = True
     a[panel, :3] = BLANK
     _put(img, a)
     return panel
@@ -181,18 +176,23 @@ def probe_material(obj, mask, size):
     return mat
 
 
-def shoot(ext, ppmm, size, samples, denoise):
+def shoot(ext, ppmm, size, samples, denoise, elev=0.0):
+    """Orthographic, looking at the middle of the cartridge from the front, `elev` degrees above level."""
     s = bpy.context.scene
     w, h = size
     cam = bpy.data.objects.get("cam")
     if cam is None:
-        bpy.ops.object.camera_add(location=(0, -mm(1500), mm(ext[2] / 2)), rotation=(math.pi / 2, 0, 0))
+        bpy.ops.object.camera_add()
         cam = bpy.context.object
         cam.name = "cam"
         cam.data.type = "ORTHO"
         cam.data.ortho_scale = mm(w / ppmm)
         cam.data.clip_end = 1000.0
         s.camera = cam
+    e = math.radians(elev)
+    mid = Vector((0, mm(ext[1] / 2), mm(ext[2] / 2)))
+    cam.location = mid + Vector((0, -math.cos(e), math.sin(e))) * mm(1500)
+    cam.rotation_euler = (math.pi / 2 - e, 0, 0)
     s.render.resolution_x, s.render.resolution_y = w * SUPER, h * SUPER
     s.render.resolution_percentage = 100
     s.cycles.samples = samples
@@ -209,28 +209,6 @@ def shoot(ext, ppmm, size, samples, denoise):
     return np.concatenate([np.clip(rgb, 0, 1), pre[..., 3:4]], axis=2)
 
 
-def top_view(ext, ppmm, samples):
-    """The upper edge face, looked at from straight above: back of the cartridge at the top of the picture."""
-    s = bpy.context.scene
-    cam = bpy.data.objects["cam"]
-    cam.location = (0, mm(ext[1] / 2), mm(ext[2] + 400))
-    cam.rotation_euler = (0, 0, 0)
-    cam.data.ortho_scale = mm(ext[0])
-    size = (round(ext[0] * ppmm), round(ext[1] * ppmm))
-    s.render.resolution_x, s.render.resolution_y = size[0] * SUPER, size[1] * SUPER
-    s.cycles.samples = samples
-    s.render.filepath = "/tmp/_cart_render.png"
-    bpy.ops.render.render(write_still=True)
-    from PIL import Image
-
-    im = np.asarray(Image.open(s.render.filepath).convert("RGBA"), dtype=np.float32) / 255.0
-    a = im[..., 3:4]
-    pre = np.concatenate([im[..., :3] * a, a], axis=2)
-    pre = pre.reshape(size[1], SUPER, size[0], SUPER, 4).mean(axis=(1, 3))
-    rgb = np.where(pre[..., 3:4] > 1e-4, pre[..., :3] / np.maximum(pre[..., 3:4], 1e-4), 0.0)
-    return np.concatenate([np.clip(rgb, 0, 1), pre[..., 3:4]], axis=2)
-
-
 def sprite(kind, samples):
     """The cartridge's front face as straight-alpha RGBA, its size, and the label rectangle in sprite pixels."""
     reset()
@@ -238,7 +216,8 @@ def sprite(kind, samples):
     ext = stand(obj, kind)
     spec = CARTS[kind]
     ppmm = spec["sprite_w"] / ext[0] if "sprite_w" in spec else spec["sprite_h"] / ext[2]
-    size = (round(ext[0] * ppmm), round(ext[2] * ppmm))
+    e = math.radians(spec.get("elev", 0.0))
+    size = (round(ext[0] * ppmm), round((ext[2] * math.cos(e) + ext[1] * math.sin(e)) * ppmm))
     img = _base_image(obj.data.materials[0])
     mask = {"snes": paint_snes, "nes": paint_nes}[kind](img)
     flatten(obj, mask, img)
@@ -247,11 +226,11 @@ def sprite(kind, samples):
     setup_render(samples)
     s = bpy.context.scene
     s.view_settings.exposure = 0.0
-    face = shoot(ext, ppmm, size, samples, True)
+    face = shoot(ext, ppmm, size, samples, True, spec.get("elev", 0.0))
     keep = obj.data.materials[0]
     obj.data.materials[0] = probe_material(obj, mask, img.size)
     s.view_settings.view_transform = "Standard"
-    probe = shoot(ext, ppmm, size, 8, False)
+    probe = shoot(ext, ppmm, size, 8, False, spec.get("elev", 0.0))
     from PIL import Image
 
     Image.fromarray((np.clip(probe, 0, 1) * 255).astype(np.uint8), "RGBA").save("/tmp/claude-0/s/159955328510/scratchpad/w/probe.png")
@@ -259,12 +238,23 @@ def sprite(kind, samples):
     r, g, b, a = (probe[..., i] for i in range(4))
     hit = (r > 0.5) & (b > 0.5) & (g < 0.4) & (a > 0.5)
     ys, xs = np.nonzero(hit)
-    rect = (int(xs.min()), int(ys.min()), int(xs.max()) + 1 - int(xs.min()), int(ys.max()) + 1 - int(ys.min()))
-    top = None
-    if kind == "snes":
-        obj.data.materials[0] = keep
-        top = top_view(ext, ppmm, samples)
-    return face, rect, ext, top
+    rect = [int(xs.min()), int(ys.min()), int(xs.max()) + 1 - int(xs.min()), int(ys.max()) + 1 - int(ys.min())]
+    if kind == "nes":
+        face, rect = crop_nes_label(face, rect)
+    x0, y0, lw, lh = rect
+    cover = np.clip(np.minimum(r, b), 0.0, 1.0) * (a > 0.5)
+    label = cover[y0 : y0 + lh, x0 : x0 + lw]
+    return face, rect, ext, label
+
+
+def crop_nes_label(face, rect):
+    """The NES label wraps over the top edge of the model. Leave a plastic margin above the part that lies on
+    the front, coloured like the plastic beside it."""
+    x0, y0, lw, lh = rect
+    cut = y0 + NES_MARGIN_PX
+    for y in range(y0, cut):
+        face[y, x0 : x0 + lw, :3] = face[y, x0 + lw + 6, :3]
+    return face, [x0, cut, lw, lh - NES_MARGIN_PX]
 
 
 def studio():
@@ -279,7 +269,7 @@ def studio():
 
     area("key", (-380, -520, 520), 60000, 520, (1.0, 0.97, 0.92))
     area("fill", (520, -420, 120), 9000, 700, (0.92, 0.96, 1.0))
-    area("top", (0, -120, 700), 14000, 600)
+    area("top", (0, -120, 700), 70000, 600)
     w = bpy.data.worlds.new("w")
     bpy.context.scene.world = w
     w.use_nodes = True

@@ -2,14 +2,13 @@
 use crate::console_cam::{Camera, Sprite};
 
 pub mod snes {
-    pub const TOP_SIZE: (u32, u32) = (360, 56);
-    pub const CART_SIZE: (u32, u32) = (360, 216);
-    pub const CART_LABEL: [u32; 4] = [146, 9, 119, 97];
+    pub const CART_SIZE: (u32, u32) = (360, 223);
+    pub const CART_LABEL: [u32; 4] = [43, 20, 274, 96];
 }
 
 pub mod nes {
     pub const CART_SIZE: (u32, u32) = (298, 333);
-    pub const CART_LABEL: [u32; 4] = [119, 0, 150, 233];
+    pub const CART_LABEL: [u32; 4] = [119, 14, 150, 219];
     pub const CART_MM: [f32; 3] = [119.2, 10.0, 133.4];
 }
 

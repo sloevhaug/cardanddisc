@@ -50,6 +50,11 @@ pub(crate) fn snes_cart_mask() -> &'static [u8] {
     MASK.get_or_init(|| alpha(bitmaps::snes_cart(), SNES_CART_W, SNES_CART_H))
 }
 
+pub(crate) fn snes_label_mask() -> &'static [u8] {
+    static MASK: OnceLock<Vec<u8>> = OnceLock::new();
+    MASK.get_or_init(|| alpha(bitmaps::snes_cart_label(), SNES_CART_W, SNES_CART_H))
+}
+
 pub(crate) fn nes_cart_mask() -> &'static [u8] {
     static MASK: OnceLock<Vec<u8>> = OnceLock::new();
     MASK.get_or_init(|| alpha(bitmaps::nes_cart(), NES_CART_W, NES_CART_H))
