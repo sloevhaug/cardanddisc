@@ -1,104 +1,131 @@
-<div align="center">
+# slots
 
-<img align="top" src=".github/resources/hero.webp" width="100%" alt="slot. A bespoke, Game Boy-centric frontend for the Anbernic RG SP."><br><a href="https://github.com/slot-cfw/slot/releases/latest"><img align="top" src="https://badges.slot-cfw.fyi/release.svg" width="20.7142%" alt="Download"></a><a href="https://slot-cfw.fyi"><img align="top" src=".github/resources/badges/guide.svg" width="19.5238%" alt="Guide"></a><a href="https://discord.gg/NYRWsSuPUu"><img align="top" src=".github/resources/badges/discord.svg" width="19.5238%" alt="Discord"></a><a href="https://github.com/slot-cfw/slot/stargazers"><img align="top" src="https://badges.slot-cfw.fyi/stars.svg" width="19.5238%" alt="Stars"></a><a href="https://github.com/slot-cfw/slot/releases"><img align="top" src="https://badges.slot-cfw.fyi/downloads.svg" width="20.7142%" alt="Downloads"></a>
+slots is a frontend for the Anbernic RG SP, and for the other 3:2 handhelds slot runs on (RG 34XX, RG 34XXSP). You scroll a shelf of cartridges, press A, and the cart drops into a slot at the bottom of the screen and the game starts.
 
-</div>
+It is a fork of [slot](https://github.com/slot-cfw/slot) by the slot-cfw project, and nearly all of the code and the Game Boy art are theirs. slots is not affiliated with or endorsed by slot or its author. If you want the real thing, with releases, support and a community, go to upstream.
 
----
-
-# What is slot?
-
-A bespoke, Game Boy-centric frontend for the Anbernic RG SP.
-
-Has support for GBA, GBC, and GB titles only.
+The name is different because upstream asks forks that add systems to use another one.
 
 ---
 
-# What does it look like?
+# What slots adds
 
-<p align="center">
-<img src=".github/resources/screenshots/carousel.gif" width="48%" alt="Scrolling the cart carousel across the Game Boy Advance, Game Boy and Game Boy Color shelves">
-<img src=".github/resources/screenshots/core-picker.gif" width="48%" alt="Flipping a cart to its circuit board to choose mGBA or gpSP">
-</p>
+slot plays Game Boy, Game Boy Color and Game Boy Advance. slots also plays:
 
-<p align="center">
-<img src=".github/resources/screenshots/link.gif" width="96.5%" alt="Two SPs racing in Mario Kart over the emulated link">
-</p>
+- Super Nintendo, Nintendo Entertainment System and PlayStation, each on its own shelf.
+- Console art along the bottom of the screen that changes with the shelf: a top-loading slot for SNES carts, a front loader for NES carts, a disc tray for PSX discs.
+- Insert animations and sounds for each: the SNES cart slides into the top slot, the NES cart goes inside the console and seats with a click, the PSX disc drops on the spindle and the lid closes.
+- Up and Down switch shelf, with the row of carts sliding off vertically and the next one sliding in. The letter jump moved to Previous Letter and Next Letter, which are L1 and R1 by default and can be rebound in Settings → Controls → Shelf.
+- Original art for SNES carts, NES carts and PSX discs.
 
----
-
-# Supported Devices
-
-| Device                | Since Version |
-|-----------------------|---------------|
-| Anbernic RG SP        | Always        |
-| Anbernic RG 34XX      | 1.4.0         |
-| Anbernic RG 34XXSP    | 1.4.0         |
-
-## Devices I never wanted to support that slot works on
-
-| Device                | Since Version |
-|-----------------------|---------------|
-| Anbernic RG 35XXSP    | 1.5.0         |
-| Anbernic RG 35XX Plus | 1.5.0         |
-| Anbernic RG 35XX-H    | 1.7.0         |
-| Anbernic RG 35XX Pro  | 1.15.0        |
-| Anbernic RG 28XX      | 1.6.0         |
+Everything else is slot as it was at the point of the fork, slot 1.17.0.
 
 ---
 
-# Can I fork slot?
+# Supported systems
 
-Totally! slot is built on the shoulders of giants.
+| System | Folder | File types | Core | Core licence |
+|---|---|---|---|---|
+| Game Boy Advance | `Games/GBA` | `.gba` | mGBA, gpSP | MPL-2.0, GPL-2.0 |
+| Game Boy Advance Video | `Games/GBAV` | `.gba` | mGBA, gpSP | MPL-2.0, GPL-2.0 |
+| Game Boy Color | `Games/GBC` | `.gb`, `.gbc` | mGBA, Gambatte | MPL-2.0, GPL-2.0 |
+| Game Boy | `Games/GB` | `.gb`, `.gbc` | mGBA, Gambatte | MPL-2.0, GPL-2.0 |
+| Super Nintendo | `Games/SNES` | `.sfc`, `.smc` | Snes9x | Snes9x licence, non-commercial |
+| Nintendo Entertainment System | `Games/NES` | `.nes` | FCEUmm | GPL-2.0 |
+| PlayStation | `Games/PSX` | `.chd`, `.cue`, `.pbp`, `.m3u` | PCSX ReARMed | GPL-2.0 |
 
-mGBA, gpSP, and Gambatte are long-standing projects that enabled me to make this stupid little frontend.
+Snes9x is under its own licence, which allows personal, non-commercial use only. A build that includes it must not be sold or bundled into anything sold, so do not sell slots builds or devices loaded with them.
 
-In that same spirit, go transform slot into the software you want it to be!
-
-## Can I call my fork slot?
-
-I'm comfortable sharing the slot name with projects where the following is true:
-
-- The project only supports the Game Boy family of systems.
-- The project has feature parity with a tagged slot release. Exceptions are granted for changes that are dictated by hardware constraints (e.g. memory, no lid, available buttons, screen aspect ratio / resolution etc.).
-- The project doesn't suggest it's an official release or affiliated with the original project.
-
-Basically, if it's the same exact slot experience just ported to another device, I'm comfortable sharing the name.
-
-If you want to add additional systems or add / remove features, I ask that you use a different name.
-
-Believe in your fork's identity as much as you believe in the features added.
-
-## Do you endorse any forks?
-
-I do! FrankieT19 made an [awesome port of slot](https://github.com/FrankieT19/slot-advance) that runs on EZ-Flash Omega carts for the OG GBA.
-
-I'm happy to share the name in this instance since it only supports the Game Boy family of systems and the changes made are due to hardware constraints. I'm still baffled to see slot running on original hardware!
+For PlayStation, point slots at the `.cue`, `.chd` or `.m3u`, not at the `.bin`.
 
 ---
 
-# AI Disclosure
+# Where things go on the card
 
-The Rust frontend, and the SVGs on [slot-cfw.fyi](https://slot-cfw.fyi), were put together by Claude.
-I reviewed everything that was produced. All documentation is 100% free-range, meatbag prose.
+`slot --init-root <folder>` creates the tree. Replace `<DIR>` below with `GBA`, `GBAV`, `GBC`, `GB`, `SNES`, `NES` or `PSX`.
 
-My goal with this project was to recreate the feeling of playing my GBA SP in the back seat as a kid,
-but with a few modern creature comforts.
+| What | Where |
+|---|---|
+| Games | `Games/<DIR>/` |
+| Label art | `Labels/<DIR>/<same name as the game>.png` |
+| Battery saves, PlayStation memory cards | `Saves/<DIR>/` |
+| Save states | `States/<DIR>/`, made for you |
+| BIOS files | `BIOS/` |
+| Overlays | `Overlays/<DIR>.png` |
+| Wallpapers | `Wallpapers/`, per-shelf ones named `<DIR>.png` |
 
-Nothing about this project is exciting or groundbreaking from a technological perspective, and as a
-result, I delegated the glue code. mGBA, gpSP, and Gambatte have been around forever and are the true stars of
-this show. The incredible skeuomorphic art is the work of [Markus](https://github.com/MarkusMaribu), an
-artist who saw the bare-bones version and offered to dress it up.
+PlayStation BIOS files (`scph5501.bin` and the like) go straight in `BIOS/`. They are optional: with none, PCSX ReARMed uses its built-in replacement, which runs most games but not all.
 
-I understand if my use of AI is a dealbreaker for you. Just know it's the least interesting part of
-what's here.
+slots does not ship any BIOS, game or console image. Bring your own.
 
-Figured I should share the end result of all the wasted water. ✌🏻
+See the README.txt files in `Labels/`, `Overlays/` and `Wallpapers/` for sizes.
 
 ---
 
-# Spread Joy!
+# Controls
 
-I've spent a lot of time building slot.
+On the shelf:
 
-If you enjoy using it and feel inclined to pay it forward, go do something nice for someone! ❤️
+| Button | Does |
+|---|---|
+| Left / Right | Move along the shelf |
+| Up / Down | Previous or next shelf |
+| L1 / R1 | Previous or next letter |
+| A | Insert the cart or disc and start the game |
+| Hold A | Insert and start fresh, without loading the save state |
+| Y | Favorite or unfavorite |
+| X | Take the game off Recents |
+| MENU | Settings |
+
+L2 / R2 and START do what they do in slot (collections, GBA and GBAV, the GBA emulator choice). Every shelf key can be rebound in Settings → Controls.
+
+In a game, hold MENU to save a state, eject, and return to the shelf. Tap MENU for the in-game menu. Double tap MENU for the save state switcher. These are slot's, unchanged.
+
+---
+
+# Known limitations
+
+- Nothing in slots has been run on a real RG SP yet. Building and testing was done on Linux with software GL, so the device build, speed, sound, battery and the PlayStation core's speed are all unmeasured.
+- No disc swapping: a multi-disc PlayStation game plays one disc at a time and `.m3u` is only a list, with no way to change discs in game.
+- `.pbp` files and PAL games are untested.
+- Fetching box art, the label studio and the emulator picker are not offered for the new systems. Labels are the PNGs you add yourself, and each system has the one core in the table.
+- Fast forward and rewind are not available on PlayStation.
+- Gamebit, the web page for managing the card, has not been updated for the new systems and has not been tried with them.
+- The Android build is not set up for the new cores.
+
+---
+
+# Building
+
+slots builds from this repository. You need Rust, [Task](https://taskfile.dev), and for the cores a C toolchain and curl. The device build also needs Docker.
+
+| Task | Does |
+|---|---|
+| `task core` | Build mGBA, Snes9x, FCEUmm and PCSX ReARMed for this host from pinned sources, fetch gpSP and Gambatte, into `vendor/` |
+| `task sdcard` | Make an empty content root at `./sdcard` |
+| `task run` | Build the cores and the web page (needs Bun), then run slots on this machine against `./sdcard` |
+| `task run:bare` | The same without a title bar, for screenshots |
+| `task test` | Run the test suite |
+| `task lint`, `task lint:device`, `task fmt:check` | Clippy and format checks |
+| `task dist:device` | Build the SD card tree for an H700 device such as the RG SP into `./dist-device`, with the aarch64 cores, their source archives and `licenses/`. Needs Docker |
+| `task deploy:device` | Build and push onto a device over adb |
+
+`task --list` shows the rest. A missing core runs a test pattern instead of a game. The host core tasks fetch core sources from GitHub; gpSP and Gambatte come from the libretro buildbot.
+
+---
+
+# Licence
+
+slots is GPL-3.0-or-later, the same as slot. See `LICENSE`.
+
+The emulator cores are separate programs under their own licences, and their licence texts are in `licenses/`, and `task dist:device` copies them, with each core's source archive, into `System/licenses/` on the card.
+
+---
+
+# Credits and AI disclosure
+
+slot is by Brandon T. Kowalski and the slot-cfw project, and its skeuomorphic Game Boy art is by [Markus](https://github.com/MarkusMaribu). The cores are mGBA, gpSP, Gambatte, Snes9x, FCEUmm and PCSX ReARMed, and the device runs on BaseOS by pvaibhav.
+
+Upstream's frontend was written with Claude. The changes in this fork were also produced with Claude: the code for the new systems, the SVG art for the carts, discs and console bands, the sounds, and this documentation. Nothing has been tried on the hardware yet.
+
+The images in `.github/resources` are upstream's and show a Game Boy-only slot.

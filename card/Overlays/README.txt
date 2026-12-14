@@ -5,6 +5,9 @@ Add one .png per system, named after it:
   GBA.png   Game Boy Advance
   GB.png    Game Boy
   GBC.png   Game Boy Color
+  SNES.png  Super Nintendo
+  NES.png   Nintendo Entertainment System
+  PSX.png   PlayStation
 
 It shows over every game of that system. There is nothing to pick.
 

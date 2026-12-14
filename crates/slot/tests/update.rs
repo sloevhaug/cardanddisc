@@ -1,7 +1,7 @@
 use std::io::{Cursor, Read, Write};
 
 use slot::update::{
-    check_with, clean_baseos, clock_is_wrong, install_baseos_with, install_with, newer,
+    check_feed, check_with, clean_baseos, clock_is_wrong, install_baseos_with, install_with, newer,
     parse_baseos, parse_release, read_counted, stage, verify, wifi_conf, will_apply, Device, Kind,
     Release, Running, Stoppable, Ticket, UpdateEvent, UpdateFail,
 };
@@ -21,6 +21,14 @@ fn release_json(tag: &str, zip: &str, sha256: &str) -> String {
   }}
 }}"#
     )
+}
+
+fn check_slot(
+    now: u64,
+    fetch: &mut dyn FnMut(&str) -> Result<Vec<u8>, UpdateFail>,
+    running: Running,
+) -> UpdateEvent {
+    check_feed(now, fetch, running, true)
 }
 
 fn slot_only(slot: &str) -> Running<'_> {
@@ -85,7 +93,7 @@ fn kinds(e: UpdateEvent) -> Vec<Kind> {
 
 fn check_both(json: String, slot: &str, baseos: &str) -> UpdateEvent {
     let mut fetch = |_: &str| Ok(json.clone().into_bytes());
-    check_with(
+    check_slot(
         u64::MAX / 2,
         &mut fetch,
         Running {
@@ -129,7 +137,7 @@ fn a_broken_baseos_entry_never_fails_the_check() {
 fn no_baseos_target_means_no_baseos_offer() {
     let mut fetch = |_: &str| Ok(both_json().into_bytes());
     assert_eq!(
-        kinds(check_with(u64::MAX / 2, &mut fetch, slot_only("1.10.0"))),
+        kinds(check_slot(u64::MAX / 2, &mut fetch, slot_only("1.10.0"))),
         [Kind::Slot]
     );
 }
@@ -329,7 +337,7 @@ fn wifi_conf_is_seen_only_when_present() {
 fn a_check_on_a_wrong_clock_fails_without_connecting() {
     let mut fetch = |_: &str| -> Result<Vec<u8>, UpdateFail> { panic!("connected") };
     assert_eq!(
-        check_with(0, &mut fetch, slot_only("1.10.0")),
+        check_slot(0, &mut fetch, slot_only("1.10.0")),
         UpdateEvent::Failed(UpdateFail::Clock)
     );
 }
@@ -338,7 +346,7 @@ fn a_check_on_a_wrong_clock_fails_without_connecting() {
 fn a_check_reports_a_newer_release() {
     let now = u64::MAX / 2;
     let mut fetch = |_: &str| Ok(v1_11().into_bytes());
-    match check_with(now, &mut fetch, slot_only("1.10.0")) {
+    match check_slot(now, &mut fetch, slot_only("1.10.0")) {
         UpdateEvent::Available(v) => {
             assert_eq!(v.len(), 1);
             assert_eq!(v[0].version, "1.11.0");
@@ -347,7 +355,7 @@ fn a_check_reports_a_newer_release() {
         other => panic!("got {other:?}"),
     }
     assert_eq!(
-        check_with(now, &mut fetch, slot_only("1.11.0")),
+        check_slot(now, &mut fetch, slot_only("1.11.0")),
         UpdateEvent::UpToDate
     );
 }
@@ -356,7 +364,7 @@ fn a_check_reports_a_newer_release() {
 fn a_check_that_cannot_connect_says_offline() {
     let mut fetch = |_: &str| Err(UpdateFail::Offline);
     assert_eq!(
-        check_with(u64::MAX / 2, &mut fetch, slot_only("1.10.0")),
+        check_slot(u64::MAX / 2, &mut fetch, slot_only("1.10.0")),
         UpdateEvent::Failed(UpdateFail::Offline)
     );
 }
@@ -765,7 +773,7 @@ fn device_of_target_reads_rgdsplus() {
 fn a_check_on_the_ds_plus_offers_the_ds_plus_zip() {
     let json = both_zips();
     let mut fetch = |_: &str| Ok(json.clone().into_bytes());
-    let event = check_with(
+    let event = check_slot(
         u64::MAX / 2,
         &mut fetch,
         Running {
@@ -809,5 +817,45 @@ fn without_a_current_channel_the_stable_one_is_read() {
     assert_eq!(
         parse_release(&json, Device::H700).unwrap().version,
         "1.16.1"
+    );
+}
+
+#[test]
+fn a_check_without_baseos_never_connects_and_offers_nothing() {
+    let mut fetch = |_: &str| -> Result<Vec<u8>, UpdateFail> { panic!("connected") };
+    assert_eq!(
+        check_with(u64::MAX / 2, &mut fetch, slot_only("0.0.1")),
+        UpdateEvent::UpToDate
+    );
+}
+
+#[test]
+fn a_check_never_offers_a_slot_release_however_new() {
+    let mut fetch = |_: &str| Ok(v1_11().into_bytes());
+    assert_eq!(
+        check_with(u64::MAX / 2, &mut fetch, slot_only("0.0.1")),
+        UpdateEvent::UpToDate
+    );
+    let mut fetch = |_: &str| Ok(both_json().into_bytes());
+    let running = Running {
+        slot: "0.0.1",
+        baseos: Some(("rgsp", "1.3.0")),
+    };
+    assert_eq!(
+        kinds(check_with(u64::MAX / 2, &mut fetch, running)),
+        [Kind::BaseOs]
+    );
+}
+
+#[test]
+fn a_check_ignores_a_slot_entry_it_could_not_read() {
+    let mut fetch = |_: &str| Ok(b"{}".to_vec());
+    let running = Running {
+        slot: "0.0.1",
+        baseos: Some(("rgsp", "1.3.0")),
+    };
+    assert_eq!(
+        check_with(u64::MAX / 2, &mut fetch, running),
+        UpdateEvent::UpToDate
     );
 }

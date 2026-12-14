@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased: slots fork
+
+This fork of slot is called slots. Everything below is new since slot 1.17.0.
+
+- Super Nintendo, NES and PlayStation join the shelves, in `Games/SNES`, `Games/NES` and `Games/PSX`. They run on Snes9x, FCEUmm and PCSX ReARMed, at each system's own picture size. Snes9x's licence is non-commercial, so builds that include it must not be sold.
+- Each system has its own console along the bottom of the screen, its own insert and eject animation and its own sounds. SNES carts go into a top slot, NES carts go inside a front loader and click into place, and PSX discs drop onto the spindle before the lid closes.
+- Original art for SNES carts, NES carts and PSX discs. Labels go in `Labels/SNES`, `Labels/NES` and `Labels/PSX`.
+- Up and Down switch shelf, and the row of carts slides off vertically as the next one slides in.
+- The letter jump moved from Up and Down to Previous Letter and Next Letter, L1 and R1 by default, and rebindable in Settings → Controls → Shelf. A saved `previous_shelf` or `next_shelf` binding is read as the letter keys.
+- PlayStation BIOS files (`scph5501.bin` and the like) are read from `BIOS/` and are optional.
+- Check for Updates no longer looks for slot releases. slot's releases are for upstream and do not include the new systems. BaseOS updates are unchanged.
+- The product name in the Gamebit web page is slots.
+- `task core` builds Snes9x, FCEUmm and PCSX ReARMed too, and `task dist:device` ships them with their licences and source.
+- No disc swapping on PlayStation, no fast forward or rewind there, and no box art fetch, label studio or emulator picker for the new systems. Nothing has been run on a device yet.
+
 ## [1.17.0](https://github.com/slot-cfw/slot/releases/tag/v1.17.0)
 
 - slot is back to its roots: fewer settings, and the ones that stayed are mostly button shortcuts.

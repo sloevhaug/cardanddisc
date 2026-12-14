@@ -309,6 +309,7 @@ impl<R: Read> Read for Stoppable<R> {
 }
 
 pub const WIFI_CONF: &str = "Config/wifi.conf";
+pub const SLOT_UPDATES: bool = false;
 pub const LATEST: &str = "https://slot-cfw.fyi/versions.json";
 const RELEASES: &str = "https://github.com/slot-cfw/slot/releases/download";
 const BASEOS_RELEASES: &str = "https://github.com/pvaibhav/BaseOS/releases/download";
@@ -362,25 +363,41 @@ pub fn check_with(
     fetch: &mut dyn FnMut(&str) -> Result<Vec<u8>, UpdateFail>,
     running: Running,
 ) -> UpdateEvent {
+    check_feed(now_unix, fetch, running, SLOT_UPDATES)
+}
+
+pub fn check_feed(
+    now_unix: u64,
+    fetch: &mut dyn FnMut(&str) -> Result<Vec<u8>, UpdateFail>,
+    running: Running,
+    slot_updates: bool,
+) -> UpdateEvent {
     if clock_is_wrong(now_unix) {
         return UpdateEvent::Failed(UpdateFail::Clock);
+    }
+    if !slot_updates && running.baseos.is_none() {
+        return UpdateEvent::UpToDate;
     }
     let body = match fetch(LATEST).and_then(|b| String::from_utf8(b).map_err(|_| UpdateFail::Bad)) {
         Ok(body) => body,
         Err(e) => return UpdateEvent::Failed(e),
     };
     let device = Device::of_target(running.baseos.map_or("", |(target, _)| target));
-    let slot = match parse_release(&body, device) {
-        Ok(r) => Release {
-            running: running.slot.to_string(),
-            ..r
+    let slot = match slot_updates {
+        true => match parse_release(&body, device) {
+            Ok(r) => Some(Release {
+                running: running.slot.to_string(),
+                ..r
+            }),
+            Err(e) => return UpdateEvent::Failed(e),
         },
-        Err(e) => return UpdateEvent::Failed(e),
+        false => None,
     };
     let baseos = running
         .baseos
         .and_then(|(target, version)| parse_baseos(&body, target, version));
-    let offers: Vec<Release> = std::iter::once(slot)
+    let offers: Vec<Release> = slot
+        .into_iter()
         .chain(baseos)
         .filter(|r| newer(&r.version, &r.running))
         .collect();
