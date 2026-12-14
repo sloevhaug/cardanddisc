@@ -6,21 +6,44 @@ use crate::core::CoreError;
 
 pub const API_VERSION: c_uint = 1;
 
+pub const ENVIRONMENT_FLAGS: c_uint = 0x30000;
+
 pub const GET_CAN_DUPE: c_uint = 3;
+pub const SET_MESSAGE: c_uint = 6;
+pub const SET_PERFORMANCE_LEVEL: c_uint = 8;
 pub const GET_SYSTEM_DIRECTORY: c_uint = 9;
 pub const SET_PIXEL_FORMAT: c_uint = 10;
+pub const SET_INPUT_DESCRIPTORS: c_uint = 11;
+pub const SET_DISK_CONTROL_INTERFACE: c_uint = 13;
 pub const GET_VARIABLE: c_uint = 15;
 pub const SET_VARIABLES: c_uint = 16;
 pub const GET_VARIABLE_UPDATE: c_uint = 17;
+pub const SET_SUPPORT_NO_GAME: c_uint = 18;
 pub const GET_RUMBLE_INTERFACE: c_uint = 23;
+pub const GET_INPUT_DEVICE_CAPABILITIES: c_uint = 24;
 pub const GET_LOG_INTERFACE: c_uint = 27;
 pub const GET_SAVE_DIRECTORY: c_uint = 31;
+pub const SET_SYSTEM_AV_INFO: c_uint = 32;
+pub const SET_SUBSYSTEM_INFO: c_uint = 34;
+pub const SET_CONTROLLER_INFO: c_uint = 35;
+pub const SET_MEMORY_MAPS: c_uint = 36;
+pub const SET_GEOMETRY: c_uint = 37;
+pub const GET_LANGUAGE: c_uint = 39;
+pub const SET_SUPPORT_ACHIEVEMENTS: c_uint = 42;
+pub const SET_SERIALIZATION_QUIRKS: c_uint = 44;
+pub const GET_AUDIO_VIDEO_ENABLE: c_uint = 47;
+pub const GET_FASTFORWARDING: c_uint = 49;
+pub const GET_INPUT_BITMASKS: c_uint = 51;
+pub const SET_DISK_CONTROL_EXT_INTERFACE: c_uint = 58;
 pub const SET_AUDIO_BUFFER_STATUS_CALLBACK: c_uint = 62;
+pub const SET_MINIMUM_AUDIO_LATENCY: c_uint = 63;
+pub const SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK: c_uint = 69;
 pub const SET_NETPACKET_INTERFACE: c_uint = 78;
 
 pub const RUMBLE_STRONG: c_uint = 0;
 pub const RUMBLE_WEAK: c_uint = 1;
 
+pub const PIXEL_FORMAT_0RGB1555: c_uint = 0;
 pub const PIXEL_FORMAT_XRGB8888: c_uint = 1;
 pub const PIXEL_FORMAT_RGB565: c_uint = 2;
 pub const DEVICE_JOYPAD: c_uint = 1;
@@ -40,6 +63,15 @@ pub struct GameInfo {
     pub data: *const c_void,
     pub size: usize,
     pub meta: *const c_char,
+}
+
+#[repr(C)]
+pub struct SystemInfo {
+    pub library_name: *const c_char,
+    pub library_version: *const c_char,
+    pub valid_extensions: *const c_char,
+    pub need_fullpath: bool,
+    pub block_extract: bool,
 }
 
 #[repr(C)]
@@ -129,6 +161,7 @@ pub struct Api {
     pub init: unsafe extern "C" fn(),
     pub deinit: unsafe extern "C" fn(),
     pub api_version: unsafe extern "C" fn() -> c_uint,
+    pub get_system_info: unsafe extern "C" fn(*mut SystemInfo),
     pub get_system_av_info: unsafe extern "C" fn(*mut SystemAvInfo),
     pub set_environment: unsafe extern "C" fn(EnvironmentFn),
     pub set_video_refresh: unsafe extern "C" fn(VideoRefreshFn),
@@ -160,6 +193,7 @@ impl Api {
             init: get!("retro_init"),
             deinit: get!("retro_deinit"),
             api_version: get!("retro_api_version"),
+            get_system_info: get!("retro_get_system_info"),
             get_system_av_info: get!("retro_get_system_av_info"),
             set_environment: get!("retro_set_environment"),
             set_video_refresh: get!("retro_set_video_refresh"),
