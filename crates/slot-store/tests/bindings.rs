@@ -120,16 +120,36 @@ fn shortcuts_are_one_set_for_every_console_and_read_back() {
 fn the_carousel_starts_on_the_shoulders_y_and_x_and_reads_back() {
     let d = card();
     let keys = CarouselKeys::default();
-    assert_eq!(keys.get(CarouselAction::PreviousShelf), plain(Device::L1));
-    assert_eq!(keys.get(CarouselAction::NextShelf), plain(Device::R1));
+    assert_eq!(keys.get(CarouselAction::PreviousLetter), plain(Device::L1));
+    assert_eq!(keys.get(CarouselAction::NextLetter), plain(Device::R1));
     assert_eq!(keys.get(CarouselAction::Favorite), plain(Device::Y));
     assert_eq!(keys.get(CarouselAction::ForgetRecent), plain(Device::X));
     assert_eq!(read_carousel(d.path()), keys);
     let mut moved = keys;
-    moved.set(CarouselAction::PreviousShelf, plain(Device::Y));
+    moved.set(CarouselAction::PreviousLetter, plain(Device::Y));
     moved.set(CarouselAction::Favorite, with(Modifier::Menu, Device::Y));
     write_carousel(d.path(), &moved).unwrap();
     assert_eq!(read_carousel(d.path()), moved);
+}
+
+#[test]
+fn a_carousel_file_from_before_the_letter_keys_still_reads() {
+    let d = card();
+    std::fs::create_dir_all(d.path().join("Config")).unwrap();
+    std::fs::write(
+        d.path().join("Config/carousel.txt"),
+        "previous_shelf=Y\nnext_shelf=none\nfavorite=X\nsomething_else=A\n",
+    )
+    .unwrap();
+    let keys = read_carousel(d.path());
+    assert_eq!(keys.get(CarouselAction::PreviousLetter), plain(Device::Y));
+    assert_eq!(keys.get(CarouselAction::NextLetter), None);
+    assert_eq!(keys.get(CarouselAction::Favorite), plain(Device::X));
+    write_carousel(d.path(), &keys).unwrap();
+    let text = std::fs::read_to_string(d.path().join("Config/carousel.txt")).unwrap();
+    assert!(text.contains("previous_letter="), "{text}");
+    assert!(!text.contains("previous_shelf"), "{text}");
+    assert_eq!(read_carousel(d.path()), keys);
 }
 
 #[test]

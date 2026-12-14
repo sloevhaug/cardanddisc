@@ -42,7 +42,7 @@ fn go_to(a: &mut App, shelf: &str) {
         if a.shelf_platform_name() == Some(shelf) {
             return;
         }
-        press(a, Btn::R1);
+        press(a, Btn::Down);
     }
     panic!("never reached the {shelf} shelf");
 }
@@ -50,7 +50,7 @@ fn go_to(a: &mut App, shelf: &str) {
 fn names(a: &mut App) -> Vec<String> {
     let mut names = Vec::new();
     for _ in 0..4 {
-        press(a, Btn::R1);
+        press(a, Btn::Down);
         names.extend(a.shelf_platform_name().map(str::to_string));
     }
     names

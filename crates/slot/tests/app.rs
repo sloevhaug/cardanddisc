@@ -333,23 +333,23 @@ fn tap(a: &mut App, btn: Btn) {
 fn the_shoulders_ring_over_the_shelves() {
     let mut a = app_with_platforms(&[(Platform::Gba, "Emerald"), (Platform::Gb, "Tetris")]);
     assert_eq!(a.selected_stem(), Some("Emerald"));
-    tap(&mut a, Btn::R1);
+    tap(&mut a, Btn::Down);
     assert_eq!(
         a.selected_stem(),
         Some("Tetris"),
-        "R1 did not reach the Game Boy shelf"
+        "Down did not reach the Game Boy shelf"
     );
-    tap(&mut a, Btn::R1);
+    tap(&mut a, Btn::Down);
     assert_eq!(
         a.selected_stem(),
         Some("Emerald"),
         "the ring did not come back round"
     );
-    tap(&mut a, Btn::L1);
+    tap(&mut a, Btn::Up);
     assert_eq!(
         a.selected_stem(),
         Some("Tetris"),
-        "L1 did not reach the Game Boy shelf"
+        "Up did not reach the Game Boy shelf"
     );
 }
 
@@ -360,21 +360,21 @@ fn a_colour_cart_stands_on_a_shelf_of_its_own() {
         (Platform::Gb, "Tetris"),
         (Platform::Gbc, "Chromatic"),
     ]);
-    tap(&mut a, Btn::R1);
+    tap(&mut a, Btn::Down);
     assert_eq!(a.selected_stem(), Some("Chromatic"));
-    tap(&mut a, Btn::R1);
+    tap(&mut a, Btn::Down);
     assert_eq!(
         a.selected_stem(),
         Some("Tetris"),
         "the Colour cart shares the Game Boy shelf"
     );
-    tap(&mut a, Btn::R1);
+    tap(&mut a, Btn::Down);
     assert_eq!(
         a.selected_stem(),
         Some("Emerald"),
         "three shelves did not ring back round to the first"
     );
-    tap(&mut a, Btn::L1);
+    tap(&mut a, Btn::Up);
     assert_eq!(a.selected_stem(), Some("Tetris"));
 }
 
@@ -388,18 +388,18 @@ fn every_shelf_keeps_the_cart_it_was_left_on() {
     ]);
     tap(&mut a, Btn::Right);
     assert_eq!(a.selected_stem(), Some("Fusion"));
-    tap(&mut a, Btn::R1);
+    tap(&mut a, Btn::Down);
     assert_eq!(a.selected_stem(), Some("Tetris"));
     tap(&mut a, Btn::Right);
     assert_eq!(a.selected_stem(), Some("Zelda"));
 
-    tap(&mut a, Btn::L1);
+    tap(&mut a, Btn::Up);
     assert_eq!(
         a.selected_stem(),
         Some("Fusion"),
         "the Game Boy Advance shelf forgot where it was"
     );
-    tap(&mut a, Btn::R1);
+    tap(&mut a, Btn::Down);
     assert_eq!(
         a.selected_stem(),
         Some("Zelda"),
@@ -426,12 +426,13 @@ fn a_shelf_comes_back_settled_where_it_was_left() {
         .expect("no face for the selected cart")
         .1;
 
-    tap(&mut a, Btn::R1);
+    tap(&mut a, Btn::Down);
+    a.update(1.0 / 60.0);
     assert!(
         tex_at(&frame(&a), faces[3]).is_some(),
         "the Game Boy cart has no face of its own"
     );
-    tap(&mut a, Btn::L1);
+    tap(&mut a, Btn::Up);
     a.update(1.0 / 60.0);
     let back = tex_at(&frame(&a), faces[2])
         .expect("no face on the way back")
@@ -447,7 +448,7 @@ fn a_shelf_comes_back_settled_where_it_was_left() {
 #[test]
 fn the_shoulders_do_nothing_when_there_is_one_shelf_to_be_on() {
     let mut a = app_with_platforms(&[(Platform::Gba, "Emerald"), (Platform::Gba, "Fusion")]);
-    for btn in [Btn::L1, Btn::R1] {
+    for btn in [Btn::Up, Btn::Down] {
         tap(&mut a, btn);
         assert_eq!(
             a.selected_stem(),
@@ -480,10 +481,10 @@ fn the_switch_changes_the_name_on_the_band_and_says_nothing() {
         "the card did not open on the GBA"
     );
     for (btn, want) in [
-        (Btn::R1, "Game Boy Color"),
-        (Btn::R1, "Game Boy"),
-        (Btn::R1, "Game Boy Advance"),
-        (Btn::L1, "Game Boy"),
+        (Btn::Down, "Game Boy Color"),
+        (Btn::Down, "Game Boy"),
+        (Btn::Down, "Game Boy Advance"),
+        (Btn::Up, "Game Boy"),
     ] {
         common::through_at(&mut a, btn, 1_000);
         assert_eq!(
@@ -505,7 +506,7 @@ fn a_card_on_one_shelf_names_nothing_because_there_is_nowhere_to_switch_to() {
         None,
         "a card with only Game Boy Advance carts named its platform anyway"
     );
-    for btn in [Btn::L1, Btn::R1] {
+    for btn in [Btn::Up, Btn::Down] {
         common::through_at(&mut alone, btn, 1_000);
         assert_eq!(
             alone.shelf_platform_name(),
@@ -559,8 +560,10 @@ fn a_held_direction_does_not_follow_the_shelf_it_was_pressed_on() {
     ]);
     a.apply_at(Action::GbaDown(Btn::Right), 0);
     assert_eq!(a.selected_stem(), Some("Bbb"));
-    a.apply_at(Action::NextShelf, 10);
-    a.apply_at(Action::PreviousShelf, 20);
+    a.apply_at(Action::GbaDown(Btn::Down), 10);
+    a.apply_at(Action::GbaUp(Btn::Down), 15);
+    a.apply_at(Action::GbaDown(Btn::Up), 20);
+    a.apply_at(Action::GbaUp(Btn::Up), 25);
     for _ in 0..120 {
         a.update(1.0 / 60.0);
     }
@@ -2233,8 +2236,7 @@ fn a_letter_jump_shows_the_letter_in_the_slot_and_fades_like_the_shelf_name() {
         "a one shelf card printed something in the slot"
     );
 
-    a.apply(Action::GbaDown(Btn::Down));
-    a.apply(Action::GbaUp(Btn::Down));
+    a.apply(Action::NextLetter);
     assert_eq!(a.slot_text().as_deref(), Some("B"));
     a.set_shelf_platform_face(face, 20);
     a.update(1.0 / 60.0);
@@ -2245,8 +2247,7 @@ fn a_letter_jump_shows_the_letter_in_the_slot_and_fades_like_the_shelf_name() {
 
     a.apply(Action::GbaDown(Btn::Left));
     a.apply(Action::GbaUp(Btn::Left));
-    a.apply(Action::GbaDown(Btn::Down));
-    a.apply(Action::GbaUp(Btn::Down));
+    a.apply(Action::NextLetter);
     assert_eq!(a.slot_text().as_deref(), Some("B"));
     a.update(1.0 / 60.0);
     a.update(0.5);
@@ -2260,8 +2261,7 @@ fn a_letter_jump_shows_the_letter_in_the_slot_and_fades_like_the_shelf_name() {
 fn a_jumped_to_letter_is_set_at_the_titles_size_on_its_baseline() {
     let mut a = app_with_carts(&["Alpha", "Bravo"]);
     let face = slot_ui::TexId::from_raw(77);
-    a.apply(Action::GbaDown(Btn::Down));
-    a.apply(Action::GbaUp(Btn::Down));
+    a.apply(Action::NextLetter);
     a.set_shelf_platform_face(face, 20);
     a.update(1.0 / 60.0);
     a.update(0.5);
@@ -2285,7 +2285,7 @@ fn a_jumped_to_letter_is_set_at_the_titles_size_on_its_baseline() {
 fn the_shelf_name_is_set_at_the_letters_size_on_its_baseline() {
     let mut a = app_with_platforms(&[(Platform::Gba, "Emerald"), (Platform::Gb, "Tetris")]);
     let face = slot_ui::TexId::from_raw(77);
-    tap(&mut a, Btn::R1);
+    tap(&mut a, Btn::Down);
     assert_eq!(a.slot_text().as_deref(), Some("Game Boy"));
     a.set_shelf_platform_face(face, 120);
     a.update(1.0 / 60.0);

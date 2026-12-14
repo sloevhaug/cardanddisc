@@ -222,7 +222,7 @@ fn onto_shelf(app: &mut App, name: &str) {
         if app.shelf_platform_name() == Some(name) {
             return;
         }
-        common::through(app, Btn::R1);
+        common::through(app, Btn::Down);
         for _ in 0..120 {
             app.update(1.0 / 60.0);
         }

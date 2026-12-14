@@ -77,7 +77,7 @@ fn the_remembered_shelf_wins_over_recents() {
     );
     assert_eq!(a.shelf_platform_name(), Some("Recents"));
     while a.shelf_platform_name() != Some("Game Boy") {
-        press(&mut a, Btn::R1);
+        press(&mut a, Btn::Down);
     }
     power_off(&mut a);
 
@@ -137,7 +137,7 @@ fn l1_r1_alone_is_remembered_without_a_clean_power_off() {
     let d = card();
     let mut a = boot_with(d.path(), SlotState::default());
     assert_eq!(a.shelf_platform_name(), Some("Game Boy Advance"));
-    press(&mut a, Btn::R1);
+    press(&mut a, Btn::Down);
     assert_eq!(a.shelf_platform_name(), Some("Game Boy"));
     a.flush_state();
     drop(a);

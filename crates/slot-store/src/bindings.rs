@@ -538,8 +538,8 @@ pub fn write_controls(root: &Path, c: &Controls) -> std::io::Result<()> {
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum CarouselAction {
-    PreviousShelf,
-    NextShelf,
+    PreviousLetter,
+    NextLetter,
     Favorite,
     ForgetRecent,
     PreviousCollection,
@@ -548,8 +548,8 @@ pub enum CarouselAction {
 
 impl CarouselAction {
     pub const ALL: [CarouselAction; 6] = [
-        CarouselAction::PreviousShelf,
-        CarouselAction::NextShelf,
+        CarouselAction::PreviousLetter,
+        CarouselAction::NextLetter,
         CarouselAction::Favorite,
         CarouselAction::ForgetRecent,
         CarouselAction::PreviousCollection,
@@ -558,8 +558,8 @@ impl CarouselAction {
 
     pub fn label(self) -> &'static str {
         match self {
-            CarouselAction::PreviousShelf => "Previous Shelf",
-            CarouselAction::NextShelf => "Next Shelf",
+            CarouselAction::PreviousLetter => "Previous Letter",
+            CarouselAction::NextLetter => "Next Letter",
             CarouselAction::Favorite => "Favorite",
             CarouselAction::ForgetRecent => "Remove Recent",
             CarouselAction::PreviousCollection => "Previous",
@@ -569,12 +569,23 @@ impl CarouselAction {
 
     fn key(self) -> &'static str {
         match self {
-            CarouselAction::PreviousShelf => "previous_shelf",
-            CarouselAction::NextShelf => "next_shelf",
+            CarouselAction::PreviousLetter => "previous_letter",
+            CarouselAction::NextLetter => "next_letter",
             CarouselAction::Favorite => "favorite",
             CarouselAction::ForgetRecent => "remove_recent",
             CarouselAction::PreviousCollection => "previous_collection",
             CarouselAction::NextCollection => "next_collection",
+        }
+    }
+
+    fn legacy_key(self) -> Option<&'static str> {
+        match self {
+            CarouselAction::PreviousLetter => Some("previous_shelf"),
+            CarouselAction::NextLetter => Some("next_shelf"),
+            CarouselAction::Favorite
+            | CarouselAction::ForgetRecent
+            | CarouselAction::PreviousCollection
+            | CarouselAction::NextCollection => None,
         }
     }
 
@@ -614,8 +625,8 @@ impl CarouselKeys {
 }
 
 pub const SHELF_ACTIONS: [CarouselAction; 4] = [
-    CarouselAction::PreviousShelf,
-    CarouselAction::NextShelf,
+    CarouselAction::PreviousLetter,
+    CarouselAction::NextLetter,
     CarouselAction::Favorite,
     CarouselAction::ForgetRecent,
 ];
@@ -631,9 +642,12 @@ pub fn read_carousel(root: &Path) -> CarouselKeys {
         return keys;
     };
     for (key, value) in text.lines().filter_map(|l| l.split_once('=')) {
-        let action = CarouselAction::ALL
-            .into_iter()
-            .find(|a| a.key().eq_ignore_ascii_case(key.trim()));
+        let action = CarouselAction::ALL.into_iter().find(|a| {
+            let key = key.trim();
+            a.key().eq_ignore_ascii_case(key)
+                || a.legacy_key()
+                    .is_some_and(|old| old.eq_ignore_ascii_case(key))
+        });
         if let (Some(action), Some(binding)) = (action, Binding::parse(value)) {
             keys.set(action, binding);
         }

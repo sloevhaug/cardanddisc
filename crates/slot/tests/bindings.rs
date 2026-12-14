@@ -306,29 +306,29 @@ fn chord(s: &mut Session, now: &mut Millis, first: Btn, second: Btn) {
 }
 
 #[test]
-fn a_brightness_pair_on_the_shoulders_works_on_the_shelf_without_switching() {
+fn a_brightness_pair_on_the_shoulders_works_on_the_shelf_without_jumping() {
     let mut keys = ShortcutKeys::default();
     keys.set(
         Shortcut::BrightnessUp,
         Binding::pair(Device::L1, Device::R1),
     );
     let (_d, mut s, mut now) = shelf_with(keys);
-    let (shelf, bright) = (
-        s.app().shelf_platform_name().map(str::to_string),
+    let (stem, bright) = (
+        s.app().selected_stem().map(str::to_string),
         s.app().brightness(),
     );
     chord(&mut s, &mut now, Btn::L1, Btn::R1);
     assert_eq!(s.app().brightness(), bright + 1);
     assert_eq!(
-        s.app().shelf_platform_name(),
-        shelf.as_deref(),
-        "the chord switched shelves"
+        s.app().selected_stem(),
+        stem.as_deref(),
+        "the chord jumped letters"
     );
     tap(&mut s, &mut now, Btn::L1);
     assert_ne!(
-        s.app().shelf_platform_name(),
-        shelf.as_deref(),
-        "L1 alone no longer switches"
+        s.app().selected_stem(),
+        stem.as_deref(),
+        "L1 alone no longer jumps letters"
     );
 }
 
@@ -354,8 +354,8 @@ fn brightness_on_a_shelf_key_does_both_on_the_shelf_and_is_flagged() {
     keys.set(Shortcut::BrightnessUp, Binding::plain(Device::R1));
     keys.set(Shortcut::BrightnessDown, Binding::plain(Device::L1));
     let (_d, mut s, mut now) = shelf_with(keys);
-    let (shelf, bright) = (
-        s.app().shelf_platform_name().map(str::to_string),
+    let (stem, bright) = (
+        s.app().selected_stem().map(str::to_string),
         s.app().brightness(),
     );
     tap(&mut s, &mut now, Btn::R1);
@@ -365,18 +365,18 @@ fn brightness_on_a_shelf_key_does_both_on_the_shelf_and_is_flagged() {
         "R1 did not raise brightness"
     );
     assert_ne!(
-        s.app().shelf_platform_name(),
-        shelf.as_deref(),
-        "R1 did not switch shelves"
+        s.app().selected_stem(),
+        stem.as_deref(),
+        "R1 did not jump letters"
     );
     tap(&mut s, &mut now, Btn::L1);
     assert_eq!(s.app().brightness(), bright, "L1 did not lower brightness");
     assert_eq!(
         s.app().clash(QuickRow::ScBrightUp),
-        Some(QuickRow::ShelfNext)
+        Some(QuickRow::LetterNext)
     );
     assert_eq!(
-        s.app().clash(QuickRow::ShelfNext),
+        s.app().clash(QuickRow::LetterNext),
         Some(QuickRow::ScBrightUp)
     );
 }

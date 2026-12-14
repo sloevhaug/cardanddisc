@@ -137,7 +137,7 @@ fn a_game_put_in_from_its_own_shelf_comes_back_out_onto_that_shelf() {
     assert_eq!(a.shelf_platform_name(), Some("Game Boy Advance"));
     assert_eq!(a.selected_stem(), Some("Fusion"));
     while a.shelf_platform_name() != Some("Recents") {
-        press(&mut a, Btn::R1);
+        press(&mut a, Btn::Down);
     }
     assert_eq!(a.selected_stem(), Some("Fusion"));
 }
@@ -206,12 +206,12 @@ fn turning_recents_on_and_off_in_the_menu_saves_and_adds_and_removes_the_shelf()
     assert!(read_slot_state(d.path()).show_recents);
     let mut names = Vec::new();
     for _ in 0..3 {
-        press(&mut a, Btn::R1);
+        press(&mut a, Btn::Down);
         names.extend(a.shelf_platform_name().map(str::to_string));
     }
     assert!(names.iter().any(|n| n == "Recents"), "{names:?}");
     while a.shelf_platform_name() != Some("Recents") {
-        press(&mut a, Btn::R1);
+        press(&mut a, Btn::Down);
     }
     flip_recents(&mut a);
     assert!(!read_slot_state(d.path()).show_recents);
@@ -221,7 +221,7 @@ fn turning_recents_on_and_off_in_the_menu_saves_and_adds_and_removes_the_shelf()
         "turning recents off left the carousel on an empty shelf"
     );
     for _ in 0..3 {
-        press(&mut a, Btn::R1);
+        press(&mut a, Btn::Down);
         assert_ne!(a.shelf_platform_name(), Some("Recents"));
     }
 }
@@ -276,7 +276,7 @@ fn x_on_a_console_shelf_leaves_recents_alone() {
     let d = card();
     let mut a = three_recents(d.path());
     while a.shelf_platform_name() != Some("Game Boy Advance") {
-        press(&mut a, Btn::R1);
+        press(&mut a, Btn::Down);
     }
     press(&mut a, Btn::X);
     assert_eq!(read_slot_state(d.path()).recents.len(), 3);

@@ -914,11 +914,11 @@ fn on_the_shelf_a_single_fires_and_the_press_still_goes_through() {
     let shelf = slot_input::Contexts::SHELF;
     let mut g = on_shelf(vec![
         entry(None, R1, BrightnessUp, shelf),
-        entry(None, R1, NextShelf, shelf),
+        entry(None, R1, NextLetter, shelf),
     ]);
     assert_eq!(
         g.feed(Down(R1), 0),
-        vec![BrightnessUp, NextShelf, GbaDown(R1)]
+        vec![BrightnessUp, NextLetter, GbaDown(R1)]
     );
     assert_eq!(g.feed(Up(R1), 40), vec![GbaUp(R1)]);
 }
@@ -928,7 +928,7 @@ fn on_the_shelf_a_chords_first_button_waits_for_its_release() {
     let shelf = slot_input::Contexts::SHELF;
     let mut g = on_shelf(vec![
         entry(Some(Mod::Button(L1)), R1, BrightnessUp, shelf),
-        entry(None, L1, PreviousShelf, shelf),
+        entry(None, L1, PreviousLetter, shelf),
     ]);
     assert!(
         g.feed(Down(L1), 0).is_empty(),
@@ -943,7 +943,7 @@ fn on_the_shelf_a_chords_first_button_waits_for_its_release() {
     assert!(g.feed(Down(L1), 200).is_empty());
     assert_eq!(
         g.feed(Up(L1), 240),
-        vec![PreviousShelf, GbaDown(L1), GbaUp(L1)]
+        vec![PreviousLetter, GbaDown(L1), GbaUp(L1)]
     );
 }
 

@@ -795,7 +795,7 @@ fn a_kid_on_every_shelf_returns_to_their_shelf_after_an_invite() {
         if kid.s.app().shelf_platform_name() == Some("Favorites") {
             break;
         }
-        kid.s.app_mut().apply(Action::NextShelf);
+        kid.s.app_mut().apply(Action::GbaDown(Btn::Down));
         kid.step(&[]);
     }
     assert_eq!(kid.s.app().shelf_platform_name(), Some("Favorites"));

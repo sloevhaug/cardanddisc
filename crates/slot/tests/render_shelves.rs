@@ -27,6 +27,7 @@ impl InputSource for Script {
 }
 
 fn tap(f: &mut Frontend, input: &mut Script, btn: Btn) {
+    f.advance(input);
     input.0.push_back(vec![RawEvent::Down(btn)]);
     f.advance(input);
     input.0.push_back(vec![RawEvent::Up(btn)]);
@@ -245,7 +246,7 @@ fn the_shoulders_ring_over_a_shelf_for_each_system() {
         ("game-boy-color", "Game Boy Color", CartPlatform::Gbc),
         ("game-boy", "Game Boy", CartPlatform::Gb),
     ] {
-        tap(&mut f, &mut input, Btn::R1);
+        tap(&mut f, &mut input, Btn::Down);
         let_the_name_in(&mut f, &mut c, &mut input);
         let px = composed(&mut f, &mut c, name);
         let (ax, ay) = alone();
@@ -287,7 +288,7 @@ fn the_shoulders_ring_over_a_shelf_for_each_system() {
         seen.push((cart, label));
     }
 
-    tap(&mut f, &mut input, Btn::R1);
+    tap(&mut f, &mut input, Btn::Down);
     let_the_name_in(&mut f, &mut c, &mut input);
     let back = composed(&mut f, &mut c, "gba-again");
     assert!(
@@ -362,7 +363,7 @@ fn the_shelf_wallpaper_changes_with_the_shelf_and_a_missing_file_shows_no_other_
     }
     for name in ["gba-wall", "gbc-wall", "gb-wall"] {
         fields.push(field(&composed(&mut f, &mut c, name)));
-        tap(&mut f, &mut input, Btn::R1);
+        tap(&mut f, &mut input, Btn::Down);
         let_the_name_in(&mut f, &mut c, &mut input);
     }
     assert!(
@@ -479,7 +480,7 @@ fn a_card_on_one_shelf_leaves_the_corner_empty() {
         "a card with one shelf named it in the slot: {} lit pixels",
         name_ink(&bare)
     );
-    tap(&mut f, &mut input, Btn::R1);
+    tap(&mut f, &mut input, Btn::Down);
     let pressed = composed(&mut f, &mut c, "one-shelf-after-r1");
     assert_eq!(
         name_ink(&pressed),

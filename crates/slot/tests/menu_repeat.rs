@@ -109,10 +109,11 @@ fn a_held_up_keeps_turning_the_clock() {
 }
 
 #[test]
-fn a_held_down_on_the_shelf_keeps_jumping_letters() {
+fn a_held_shoulder_on_the_shelf_keeps_jumping_letters() {
     let (_d, mut a) = on_shelf(&["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
     let first = a.selected_stem().map(str::to_owned);
-    a.apply_at(Action::GbaDown(Btn::Down), T);
+    a.apply_at(Action::NextLetter, T);
+    a.apply_at(Action::GbaDown(Btn::R1), T);
     let mut seen = vec![first, a.selected_stem().map(str::to_owned)];
     for ms in [T + 400, T + 510] {
         at(&mut a, ms);
@@ -120,7 +121,7 @@ fn a_held_down_on_the_shelf_keeps_jumping_letters() {
     }
     assert!(
         seen.windows(2).all(|w| w[0] != w[1]),
-        "a held Down stopped jumping letters: {seen:?}"
+        "a held shoulder stopped jumping letters: {seen:?}"
     );
 }
 

@@ -64,7 +64,7 @@ fn go_to(a: &mut App, shelf: &str) {
         if a.shelf_platform_name() == Some(shelf) {
             return;
         }
-        press(a, Btn::R1);
+        press(a, Btn::Down);
     }
     panic!("never reached the {shelf} shelf");
 }
@@ -389,7 +389,7 @@ fn collections_mode_shows_platforms_while_picking() {
     assert_eq!(a.shelf_platform_name(), Some("Puzzlers"));
     let mut seen = Vec::new();
     for _ in 0..6 {
-        press(&mut a, Btn::R1);
+        press(&mut a, Btn::Down);
         seen.extend(a.shelf_platform_name().map(str::to_string));
     }
     assert!(!seen.iter().any(|n| n == "Game Boy Advance"), "{seen:?}");

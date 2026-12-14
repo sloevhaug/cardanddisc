@@ -37,8 +37,8 @@ pub enum QuickRow {
     ScreenGbc,
     ScreenGb,
     General,
-    ShelfPrev,
-    ShelfNext,
+    LetterPrev,
+    LetterNext,
     ShelfFavorite,
     ShelfForget,
     CollPrev,
@@ -135,8 +135,8 @@ impl QuickRow {
         QuickRow::ScreenGbc,
         QuickRow::ScreenGb,
         QuickRow::General,
-        QuickRow::ShelfPrev,
-        QuickRow::ShelfNext,
+        QuickRow::LetterPrev,
+        QuickRow::LetterNext,
         QuickRow::ShelfFavorite,
         QuickRow::ShelfForget,
         QuickRow::CollPrev,
@@ -266,8 +266,8 @@ impl QuickRow {
     ];
 
     pub const SHELF_KEYS: [QuickRow; 4] = [
-        QuickRow::ShelfPrev,
-        QuickRow::ShelfNext,
+        QuickRow::LetterPrev,
+        QuickRow::LetterNext,
         QuickRow::ShelfFavorite,
         QuickRow::ShelfForget,
     ];
@@ -428,7 +428,7 @@ impl QuickRow {
             QuickRow::RommProtocol => Some(QuickRow::Romm),
             QuickRow::WifiPower => Some(QuickRow::Wifi),
             QuickRow::ControlsShelf => Some(QuickRow::Controls),
-            QuickRow::ShelfPrev => Some(QuickRow::ControlsShelf),
+            QuickRow::LetterPrev => Some(QuickRow::ControlsShelf),
             QuickRow::CollPrev => Some(QuickRow::ControlsCollections),
             QuickRow::ControlsCollections => Some(QuickRow::Controls),
             _ => None,
@@ -562,8 +562,8 @@ impl QuickRow {
             | QuickRow::ScSunlightDown
             | QuickRow::ScReset
             | QuickRow::ScGuide => self.shortcut().map_or("", Shortcut::label),
-            QuickRow::ShelfPrev
-            | QuickRow::ShelfNext
+            QuickRow::LetterPrev
+            | QuickRow::LetterNext
             | QuickRow::ShelfFavorite
             | QuickRow::ShelfForget
             | QuickRow::CollPrev
@@ -665,8 +665,8 @@ impl QuickRow {
 
     pub fn carousel_action(self) -> Option<CarouselAction> {
         Some(match self {
-            QuickRow::ShelfPrev => CarouselAction::PreviousShelf,
-            QuickRow::ShelfNext => CarouselAction::NextShelf,
+            QuickRow::LetterPrev => CarouselAction::PreviousLetter,
+            QuickRow::LetterNext => CarouselAction::NextLetter,
             QuickRow::ShelfFavorite => CarouselAction::Favorite,
             QuickRow::ShelfForget => CarouselAction::ForgetRecent,
             QuickRow::CollPrev => CarouselAction::PreviousCollection,

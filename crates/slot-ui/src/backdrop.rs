@@ -68,14 +68,26 @@ pub fn draw_ground(canvas: Canvas, face: Option<(TexId, u32)>, out: &mut Vec<Dra
     let Some(face) = face else {
         return;
     };
-    out.push(ground(canvas, face));
+    out.push(ground(canvas, face, 1.0));
+}
+
+pub fn draw_ground_faded(
+    canvas: Canvas,
+    face: Option<(TexId, u32)>,
+    alpha: f32,
+    out: &mut Vec<Draw>,
+) {
+    let Some(face) = face else {
+        return;
+    };
+    out.push(ground(canvas, face, alpha));
 }
 
 pub fn draw_backdrop(canvas: Canvas, face: Option<(TexId, u32)>, out: &mut Vec<Draw>) {
     let Some(face) = face else {
         return;
     };
-    out.push(ground(canvas, face));
+    out.push(ground(canvas, face, 1.0));
     out.push(Draw::Rect {
         x: 0.0,
         y: 0.0,
@@ -85,14 +97,14 @@ pub fn draw_backdrop(canvas: Canvas, face: Option<(TexId, u32)>, out: &mut Vec<D
     });
 }
 
-fn ground(canvas: Canvas, (tex, tex_w): (TexId, u32)) -> Draw {
+fn ground(canvas: Canvas, (tex, tex_w): (TexId, u32), alpha: f32) -> Draw {
     Draw::Part {
         x: 0.0,
         y: 0.0,
         w: canvas.w,
         h: canvas.h,
         tex,
-        alpha: 1.0,
+        alpha,
         uv: canvas.cover(tex_w as f32),
     }
 }

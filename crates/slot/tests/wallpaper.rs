@@ -130,7 +130,7 @@ fn shelf_wallpaper_changes_when_the_shelf_does() {
     let d = all_shelves_card(&["GB.png", "GBC.png", "GBA.png", "GBAV.png"]);
     let mut a = on_shelf(&d, "gba");
     let first = a.shown_wallpaper();
-    a.apply(slot_input::Action::NextShelf);
+    common::through(&mut a, slot_input::Btn::Down);
     for _ in 0..120 {
         a.update(1.0 / 60.0);
     }

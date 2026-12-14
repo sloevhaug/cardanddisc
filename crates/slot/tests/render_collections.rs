@@ -179,7 +179,7 @@ fn on_puzzlers(r: &mut Rig) {
         if r.f.app().shelf_platform_name() == Some("Puzzlers") {
             return;
         }
-        r.tap(Btn::R1);
+        r.tap(Btn::Down);
     }
     panic!("never reached Puzzlers");
 }
@@ -671,7 +671,7 @@ fn a_bundle_of_game_boy_carts_stays_under_the_heading() {
         if r.f.app().shelf_platform_name() == Some("Game Boy") {
             break;
         }
-        r.tap(Btn::R1);
+        r.tap(Btn::Down);
     }
     assert_eq!(r.f.app().shelf_platform_name(), Some("Game Boy"));
     r.tap(Btn::A);

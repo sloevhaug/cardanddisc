@@ -60,7 +60,7 @@ fn on_gba(d: &tempfile::TempDir) -> App {
 fn row(a: &mut App) -> Vec<String> {
     let mut seen = Vec::new();
     for _ in 0..6 {
-        common::through(a, Btn::R1);
+        common::through(a, Btn::Down);
         seen.extend(a.shelf_platform_name().map(str::to_string));
     }
     seen
@@ -93,13 +93,13 @@ fn r2_on_gba_flips_to_video_and_back() {
 fn l1_r1_from_video_moves_along_the_row_from_gba() {
     let d = card(true);
     let mut a = on_gba(&d);
-    common::through(&mut a, Btn::R1);
+    common::through(&mut a, Btn::Down);
     let after_gba = a.shelf_platform_name().map(str::to_string);
     a.flush_state();
     drop(a);
     let mut a = boot(&d, "gbav", Platform::Gbav, "Shrek");
     assert_eq!(a.shelf_platform_name(), Some("Game Boy Advance Video"));
-    common::through(&mut a, Btn::R1);
+    common::through(&mut a, Btn::Down);
     assert_eq!(a.shelf_platform_name().map(str::to_string), after_gba);
 }
 
@@ -120,9 +120,9 @@ fn coming_back_along_the_row_lands_on_the_gba_shelf_last_used() {
     let mut a = on_gba(&d);
     common::through(&mut a, Btn::R2);
     assert_eq!(a.shelf_platform_name(), Some("Game Boy Advance Video"));
-    common::through(&mut a, Btn::R1);
+    common::through(&mut a, Btn::Down);
     assert_ne!(a.shelf_platform_name(), Some("Game Boy Advance Video"));
-    common::through(&mut a, Btn::L1);
+    common::through(&mut a, Btn::Up);
     assert_eq!(a.shelf_platform_name(), Some("Game Boy Advance Video"));
 }
 
@@ -136,7 +136,7 @@ fn the_gba_shelf_last_used_holds_across_a_restart() {
     assert!(slot_store::read_slot_state(d.path()).gba_video);
     let mut a = on_gb_after_video(&d, true);
     assert_eq!(a.shelf_platform_name(), Some("Game Boy"));
-    common::through(&mut a, Btn::L1);
+    common::through(&mut a, Btn::Up);
     assert_eq!(a.shelf_platform_name(), Some("Game Boy Advance Video"));
 }
 
@@ -147,8 +147,8 @@ fn flipping_back_to_gba_is_remembered_too() {
     common::through(&mut a, Btn::R2);
     common::through(&mut a, Btn::R2);
     assert_eq!(a.shelf_platform_name(), Some("Game Boy Advance"));
-    common::through(&mut a, Btn::R1);
-    common::through(&mut a, Btn::L1);
+    common::through(&mut a, Btn::Down);
+    common::through(&mut a, Btn::Up);
     assert_eq!(a.shelf_platform_name(), Some("Game Boy Advance"));
 }
 
@@ -164,6 +164,6 @@ fn a_remembered_video_shelf_with_no_games_lands_on_gba() {
     .unwrap();
     let mut a = on_gb_after_video(&d, true);
     assert_eq!(a.shelf_platform_name(), Some("Game Boy"));
-    common::through(&mut a, Btn::L1);
+    common::through(&mut a, Btn::Up);
     assert_eq!(a.shelf_platform_name(), Some("Game Boy Advance"));
 }

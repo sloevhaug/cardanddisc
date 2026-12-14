@@ -522,6 +522,7 @@ struct Clocks {
     battery_tex: Option<TexId>,
     platform: String,
     platform_tex: Option<TexId>,
+    platform_prev_tex: Option<TexId>,
     ink: [u8; 3],
 }
 
@@ -2066,6 +2067,7 @@ fn sync_clock(app: &mut App, compositor: &mut Compositor, clocks: &mut Clocks) {
         } else {
             let face = slot_ui::title_line_face(&platform_shown);
             let w = face.w;
+            std::mem::swap(&mut clocks.platform_tex, &mut clocks.platform_prev_tex);
             let id = upload(compositor, &mut clocks.platform_tex, face);
             app.set_shelf_platform_face(id, w);
         }
@@ -2272,6 +2274,10 @@ fn sync_shelf_wallpaper(app: &mut App, compositor: &mut Compositor, state: &mut 
             }
         }
     }
+    let under = app
+        .under_wallpaper_name()
+        .and_then(|name| state.shelf_faces.get(&(name, size)).copied());
+    app.set_under_wallpaper(under);
     if let Some(id) = shown.and_then(|name| state.shelf_faces.get(&(name, size))) {
         app.set_wallpaper(*id);
     }

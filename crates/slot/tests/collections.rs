@@ -72,7 +72,7 @@ fn go_to(a: &mut App, shelf: &str) {
         if a.shelf_platform_name() == Some(shelf) {
             return;
         }
-        press(a, Btn::R1);
+        press(a, Btn::Down);
     }
     panic!("never reached the {shelf} shelf");
 }
@@ -110,7 +110,7 @@ fn collections_never_join_the_l1_r1_row_in_all_mode() {
     let mut a = boot_with(d.path(), one_favorite());
     let mut seen = Vec::new();
     for _ in 0..10 {
-        press(&mut a, Btn::R1);
+        press(&mut a, Btn::Down);
         seen.extend(name(&a));
     }
     assert!(
@@ -127,11 +127,11 @@ fn the_stack_remembers_its_collection_across_shelves_and_reboots() {
     go_to(&mut a, "Favorites");
     press(&mut a, Btn::R2);
     assert_eq!(a.shelf_platform_name(), Some("Puzzlers"));
-    press(&mut a, Btn::R1);
+    press(&mut a, Btn::Down);
     assert_ne!(a.shelf_platform_name(), Some("Puzzlers"));
-    press(&mut a, Btn::L1);
+    press(&mut a, Btn::Up);
     assert_eq!(a.shelf_platform_name(), Some("Puzzlers"));
-    press(&mut a, Btn::R1);
+    press(&mut a, Btn::Down);
     a.flush_state();
     drop(a);
     let mut a = App::boot(d.path());
@@ -183,7 +183,7 @@ fn with_no_favorites_the_first_collection_takes_their_place() {
     let mut a = boot_with(d.path(), SlotState::default());
     let mut seen = Vec::new();
     for _ in 0..6 {
-        press(&mut a, Btn::R1);
+        press(&mut a, Btn::Down);
         seen.extend(name(&a));
     }
     assert!(seen.iter().any(|n| n == "Puzzlers"), "{seen:?}");
@@ -242,7 +242,7 @@ fn collections_mode(state: SlotState) -> SlotState {
 fn row(a: &mut App) -> Vec<String> {
     let mut seen = Vec::new();
     for _ in 0..8 {
-        press(a, Btn::R1);
+        press(a, Btn::Down);
         seen.extend(name(a));
     }
     seen
@@ -333,8 +333,8 @@ fn leaving_collections_mode_on_favorites_keeps_the_stack_on_favorites() {
     go_to(&mut a, "Favorites");
     flip_shelf_mode(&mut a);
     assert_eq!(a.shelf_platform_name(), Some("Favorites"));
-    press(&mut a, Btn::R1);
-    press(&mut a, Btn::L1);
+    press(&mut a, Btn::Down);
+    press(&mut a, Btn::Up);
     assert_eq!(a.shelf_platform_name(), Some("Favorites"));
 }
 

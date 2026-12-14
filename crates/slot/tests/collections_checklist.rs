@@ -68,7 +68,7 @@ fn go_to(a: &mut App, shelf: &str) {
         if a.shelf_platform_name() == Some(shelf) {
             return;
         }
-        press(a, Btn::R1);
+        press(a, Btn::Down);
     }
     panic!("never reached the {shelf} shelf");
 }
@@ -178,21 +178,21 @@ fn l1_r1_from_a_collection_move_as_if_on_favorites() {
     let d = card();
     let mut a = boot_with(d.path(), one_favorite());
     go_to(&mut a, "Favorites");
-    press(&mut a, Btn::R1);
+    press(&mut a, Btn::Down);
     let right = a.shelf_platform_name().map(str::to_string);
-    press(&mut a, Btn::L1);
-    press(&mut a, Btn::L1);
+    press(&mut a, Btn::Up);
+    press(&mut a, Btn::Up);
     let left = a.shelf_platform_name().map(str::to_string);
-    press(&mut a, Btn::R1);
+    press(&mut a, Btn::Down);
     assert_eq!(a.shelf_platform_name(), Some("Favorites"));
     press(&mut a, Btn::R2);
     press(&mut a, Btn::R2);
     assert_eq!(a.shelf_platform_name(), Some("Dozers"));
-    press(&mut a, Btn::R1);
+    press(&mut a, Btn::Down);
     assert_eq!(a.shelf_platform_name().map(str::to_string), right);
-    press(&mut a, Btn::L1);
+    press(&mut a, Btn::Up);
     assert_eq!(a.shelf_platform_name(), Some("Dozers"));
-    press(&mut a, Btn::L1);
+    press(&mut a, Btn::Up);
     assert_eq!(a.shelf_platform_name().map(str::to_string), left);
 }
 

@@ -85,8 +85,8 @@ impl Table {
 
 fn shelf_action(a: CarouselAction) -> Action {
     match a {
-        CarouselAction::PreviousShelf => Action::PreviousShelf,
-        CarouselAction::NextShelf => Action::NextShelf,
+        CarouselAction::PreviousLetter => Action::PreviousLetter,
+        CarouselAction::NextLetter => Action::NextLetter,
         CarouselAction::Favorite => Action::Favorite,
         CarouselAction::ForgetRecent => Action::ForgetRecent,
         CarouselAction::PreviousCollection => Action::PreviousCollection,

@@ -40,7 +40,7 @@ fn on_favorites(d: &tempfile::TempDir) -> App {
         if a.shelf_platform_name() == Some("Favorites") {
             break;
         }
-        common::through(&mut a, Btn::R1);
+        common::through(&mut a, Btn::Down);
     }
     assert_eq!(a.shelf_platform_name(), Some("Favorites"));
     assert_eq!(a.shelf_stems(), ["Tetris", "Tetris"]);

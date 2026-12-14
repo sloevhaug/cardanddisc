@@ -40,6 +40,7 @@ use crate::persist::{self, Snapshot};
 use crate::print_scene::{print_draws, Cue, PrintArtState, PrintFrame, PrintTextures};
 use crate::romm::{no_romm_jobs, PairFail, RommEvent, RommJob, RommJobs};
 use crate::server::{ServerNet, ServerPaper, ServerSession};
+use crate::shelf_slide::{ShelfSlide, SLIDE_MS};
 use crate::unwrap_scene::{unwrap_draws, UnwrapScene, UnwrapTextures};
 use crate::update::{
     no_update_jobs, Kind, Release, UpdateEvent, UpdateFail, UpdateJob, UpdateJobs,
@@ -805,6 +806,10 @@ pub struct App {
     name_pending: bool,
     slot_letter: Option<char>,
     shelf_named: Option<Millis>,
+    slide: Option<ShelfSlide>,
+    wallpaper_under: Option<TexId>,
+    letter_dir: Option<i32>,
+    held_letter: Option<(Btn, i32)>,
     shelf_clock: slot_ui::Printed,
     hud: Hud,
     screen: f32,
@@ -956,7 +961,8 @@ pub struct App {
 }
 
 const FACE_AHEAD: i32 = 8;
-const LETTER_REPEAT_MS: Option<Millis> = None;
+const SHELF_REPEAT_MS: Millis = SLIDE_MS + 40;
+const SLIDE_PITCH: f32 = 0.85;
 const FACE_KEEP: i32 = 12;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1335,6 +1341,10 @@ impl App {
             name_pending: false,
             slot_letter: None,
             shelf_named: None,
+            slide: None,
+            wallpaper_under: None,
+            letter_dir: None,
+            held_letter: None,
             shelf_clock: slot_ui::Printed::default(),
             hud: Hud::new(),
             screen: 0.0,
@@ -1531,6 +1541,49 @@ impl App {
         self.note_shelf();
     }
 
+    fn slide_shelf(&mut self, by: i32) {
+        let Some(to) = self.next_shelf(by) else {
+            return;
+        };
+        let now = self.now();
+        let title = (self.shelf_platform, self.slot_name_alpha());
+        match self.live_slide_mut() {
+            Some(slide) => slide.retarget(to, by, now, title),
+            None => self.slide = Some(ShelfSlide::start(self.shelf_at, to, by, now, title)),
+        }
+        self.land_on(to);
+        self.note_shelf();
+    }
+
+    fn live_slide(&self) -> Option<&ShelfSlide> {
+        self.slide.as_ref().filter(|s| {
+            s.goal_row() == self.shelf_at && s.within(self.shelves.len()) && !s.done(self.now())
+        })
+    }
+
+    fn live_slide_mut(&mut self) -> Option<&mut ShelfSlide> {
+        let (at, n, now) = (self.shelf_at, self.shelves.len(), self.now());
+        self.slide
+            .as_mut()
+            .filter(|s| s.goal_row() == at && s.within(n) && !s.done(now))
+    }
+
+    fn update_sliding_rows(&mut self, dt: f32) {
+        let Some(slide) = &self.slide else {
+            return;
+        };
+        let rows = slide.rows();
+        for (i, &row) in rows.iter().enumerate() {
+            if row != self.shelf_at && row < self.shelves.len() && !rows[..i].contains(&row) {
+                self.shelves[row].1.update(dt);
+            }
+        }
+    }
+
+    pub fn sliding(&self) -> bool {
+        self.live_slide().is_some()
+    }
+
     fn land_on(&mut self, to: usize) {
         self.shelf_mut().release_hold();
         self.play_held = None;
@@ -1542,6 +1595,19 @@ impl App {
     }
 
     fn track_held_dir(&mut self, action: Action) {
+        let letter = self.letter_dir.take();
+        match (action, letter) {
+            (Action::PreviousLetter, _) => self.letter_dir = Some(-1),
+            (Action::NextLetter, _) => self.letter_dir = Some(1),
+            (Action::GbaDown(b), Some(dir)) => {
+                self.held_letter = Some((b, dir));
+                self.held_dir = Some((b, self.now() + REPEAT_DELAY_MS, 0));
+            }
+            _ => self.track_dir(action),
+        }
+    }
+
+    fn track_dir(&mut self, action: Action) {
         match action {
             Action::GbaDown(b @ (Btn::Up | Btn::Down | Btn::Left | Btn::Right)) => {
                 if self.held_dir.map(|(held, ..)| held) != Some(b) {
@@ -1557,6 +1623,7 @@ impl App {
             }
             Action::GbaUp(b) if self.held_dir.is_some_and(|(held, ..)| held == b) => {
                 self.held_dir = None;
+                self.held_letter = None;
             }
             _ => {}
         }
@@ -1571,17 +1638,22 @@ impl App {
         }
         if !self.repeats(btn) {
             self.held_dir = None;
+            self.held_letter = None;
             return;
         }
-        let gap = match LETTER_REPEAT_MS {
-            Some(ms) if self.jumps_letters(btn) => ms,
-            _ => repeat_gap(fired),
+        let letter = self.held_letter.filter(|(held, _)| *held == btn);
+        let gap = match self.switches_shelf(btn) {
+            true => SHELF_REPEAT_MS,
+            false => repeat_gap(fired),
         };
         self.held_dir = Some((btn, self.now() + gap, fired + 1));
-        self.apply(Action::GbaDown(btn));
+        match letter {
+            Some((_, dir)) => self.jump_letter(dir),
+            None => self.apply(Action::GbaDown(btn)),
+        }
     }
 
-    fn jumps_letters(&self, btn: Btn) -> bool {
+    fn switches_shelf(&self, btn: Btn) -> bool {
         matches!(btn, Btn::Up | Btn::Down)
             && matches!(self.phase, Phase::Shelf)
             && self.core_picker.is_none()
@@ -1591,6 +1663,9 @@ impl App {
     }
 
     fn repeats(&self, btn: Btn) -> bool {
+        if self.held_letter.is_some_and(|(held, _)| held == btn) {
+            return self.switches_shelf(Btn::Up);
+        }
         let vertical = matches!(btn, Btn::Up | Btn::Down);
         let direction = vertical || matches!(btn, Btn::Left | Btn::Right);
         if let Some((kb, _)) = &self.keyboard {
@@ -2317,12 +2392,12 @@ impl App {
                     self.end_edit();
                 }
             }
-            Action::PreviousShelf => self.switch_shelf(-1),
-            Action::NextShelf => self.switch_shelf(1),
+            Action::PreviousLetter => self.jump_letter(-1),
+            Action::NextLetter => self.jump_letter(1),
             Action::PreviousCollection => self.flip_stack(-1),
             Action::NextCollection => self.flip_stack(1),
-            Action::GbaDown(Btn::Up) => self.jump_letter(-1),
-            Action::GbaDown(Btn::Down) => self.jump_letter(1),
+            Action::GbaDown(Btn::Up) => self.switch_shelf(-1),
+            Action::GbaDown(Btn::Down) => self.switch_shelf(1),
             Action::ShelfLeft | Action::GbaDown(Btn::Left) => self.shelf_mut().hold_left(now),
             Action::ShelfRight | Action::GbaDown(Btn::Right) => self.shelf_mut().hold_right(now),
             _ => {}
@@ -2915,8 +2990,8 @@ impl App {
             | QuickRow::ScreenGb
             | QuickRow::Overlay
             | QuickRow::General
-            | QuickRow::ShelfPrev
-            | QuickRow::ShelfNext
+            | QuickRow::LetterPrev
+            | QuickRow::LetterNext
             | QuickRow::ShelfFavorite
             | QuickRow::ShelfForget
             | QuickRow::CollPrev
@@ -3378,7 +3453,13 @@ impl App {
             WallpaperPick::Blur => blur,
             WallpaperPick::File(_) | WallpaperPick::Random | WallpaperPick::Shelf => own,
         };
-        draw_ground(self.canvas(), face, out);
+        match self.under_wallpaper() {
+            Some((under, arrival)) if self.state.wallpaper == WallpaperPick::Shelf => {
+                draw_ground(self.canvas(), Some(under), out);
+                slot_ui::draw_ground_faded(self.canvas(), face, arrival, out);
+            }
+            _ => draw_ground(self.canvas(), face, out),
+        }
         let alpha = tint_alpha(self.state.wallpaper_tint);
         if alpha > 0.0 && self.own_wallpaper_shown() {
             out.push(Draw::Rect {
@@ -3722,12 +3803,12 @@ impl App {
     }
 
     fn neighbour_shelves(&self) -> Vec<usize> {
+        let sliding = self.live_slide().map_or(&[][..], ShelfSlide::rows);
         let mut out = Vec::new();
-        for by in [1, -1] {
-            if let Some(at) = self.next_shelf(by) {
-                if !out.contains(&at) {
-                    out.push(at);
-                }
+        let near = [1, -1].into_iter().filter_map(|by| self.next_shelf(by));
+        for at in sliding.iter().copied().chain(near) {
+            if at != self.shelf_at && !out.contains(&at) {
+                out.push(at);
             }
         }
         out
@@ -5644,14 +5725,14 @@ impl App {
                     self.open_core_picker()
                 }
                 _ if self.core_picker.is_some() => self.core_picker_input(action),
-                Action::PreviousShelf => self.switch_shelf(-1),
-                Action::NextShelf => self.switch_shelf(1),
+                Action::PreviousLetter => self.jump_letter(-1),
+                Action::NextLetter => self.jump_letter(1),
                 Action::PreviousCollection => self.flip_stack(-1),
                 Action::NextCollection => self.flip_stack(1),
                 Action::Favorite => self.toggle_favorite(),
                 Action::ForgetRecent if self.shelf_at == RECENTS_AT => self.forget_recent(),
-                Action::GbaDown(Btn::Up) => self.jump_letter(-1),
-                Action::GbaDown(Btn::Down) => self.jump_letter(1),
+                Action::GbaDown(Btn::Up) => self.slide_shelf(-1),
+                Action::GbaDown(Btn::Down) => self.slide_shelf(1),
                 Action::ShelfLeft | Action::GbaDown(Btn::Left) => self.shelf_mut().hold_left(now),
                 Action::ShelfRight | Action::GbaDown(Btn::Right) => {
                     self.shelf_mut().hold_right(now)
@@ -6069,8 +6150,8 @@ impl App {
             | QuickRow::ColourCorrection
             | QuickRow::Palette
             | QuickRow::Overlay
-            | QuickRow::ShelfPrev
-            | QuickRow::ShelfNext
+            | QuickRow::LetterPrev
+            | QuickRow::LetterNext
             | QuickRow::ShelfFavorite
             | QuickRow::ShelfForget
             | QuickRow::CollPrev
@@ -6228,8 +6309,8 @@ impl App {
             | QuickRow::ScreenGb
             | QuickRow::Overlay
             | QuickRow::General
-            | QuickRow::ShelfPrev
-            | QuickRow::ShelfNext
+            | QuickRow::LetterPrev
+            | QuickRow::LetterNext
             | QuickRow::ShelfFavorite
             | QuickRow::ShelfForget
             | QuickRow::CollPrev
@@ -6587,6 +6668,12 @@ impl App {
             _ => 0.0,
         };
         self.shelf_mut().set_lead(lead);
+        if self.slide.is_some() {
+            self.update_sliding_rows(dt);
+            if self.live_slide().is_none() || !self.on_shelf() {
+                self.slide = None;
+            }
+        }
         if let Some((l, start)) = &self.leaving {
             if now.saturating_sub(*start) > Self::leaving_ms(l) {
                 self.leaving = None;
@@ -7384,6 +7471,45 @@ impl App {
         self.draw_status_footer(out);
     }
 
+    fn draw_sliding(&self, slide: &ShelfSlide, out: &mut Vec<Draw>) {
+        let canvas = self.canvas();
+        let now = self.now();
+        for (row, off) in slide.visible(now) {
+            let start = out.len();
+            let shake = match row == self.shelf_at {
+                true => self.shelf_shake(),
+                false => 0.0,
+            };
+            self.shelves[row]
+                .1
+                .draw_row(canvas, None, shake, 0.0, 1.0, out);
+            shift_down(&mut out[start..], off * canvas.h * SLIDE_PITCH);
+        }
+        draw_empty_slot(canvas, self.slot_faces, out);
+        let (title, alpha) = slide.title(now);
+        slot_ui::draw_slot_title(canvas, title, alpha, out);
+    }
+
+    pub fn under_wallpaper_name(&self) -> Option<String> {
+        if self.state.wallpaper != WallpaperPick::Shelf {
+            return None;
+        }
+        let slide = self.live_slide()?;
+        let row = slide.other_row(self.now());
+        let name = wallpaper_of_rack(self.shelves[row].0, &self.wallpaper_files())?;
+        (self.wallpaper_for_shelf().as_ref() != Some(&name)).then_some(name)
+    }
+
+    pub fn set_under_wallpaper(&mut self, face: Option<TexId>) {
+        self.wallpaper_under = face;
+    }
+
+    fn under_wallpaper(&self) -> Option<((TexId, u32), f32)> {
+        let tex = self.wallpaper_under?;
+        let slide = self.live_slide()?;
+        Some(((tex, self.wallpaper_size().0), slide.arrival(self.now())))
+    }
+
     fn draw_moving_cart(
         &self,
         stem: &str,
@@ -7712,12 +7838,15 @@ impl App {
                             self.shelf().draw_row_parted(self.canvas(), None, part, out);
                             draw_empty_slot(self.canvas(), self.slot_faces, out);
                         } else if !self.draw_unwrap(out) {
-                            self.shelf().draw(
-                                self.canvas(),
-                                self.shelf_shake(),
-                                self.slot_faces,
-                                out,
-                            );
+                            match self.live_slide() {
+                                Some(slide) => self.draw_sliding(slide, out),
+                                None => self.shelf().draw(
+                                    self.canvas(),
+                                    self.shelf_shake(),
+                                    self.slot_faces,
+                                    out,
+                                ),
+                            }
                         }
                         let name_alpha = match &self.edit {
                             None | Some(crate::editing::Edit::Selecting { .. }) => {
@@ -9903,6 +10032,7 @@ impl App {
         if !self.on_shelf() {
             return;
         }
+        self.slide = None;
         self.settle_saves();
         let at = self.shelf().index;
         let Some((cart, platform)) = self.shelf_mut().carts.get_mut(at).map(|c| {

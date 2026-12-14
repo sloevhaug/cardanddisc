@@ -22,7 +22,7 @@ fn a_saved_remap_is_used() {
 fn saved_shelf_keys_are_ignored() {
     let d = tmp_root_with_carts(&["Emerald"]);
     let mut k = CarouselKeys::default();
-    k.set(CarouselAction::NextShelf, Binding::plain(Device::Y));
+    k.set(CarouselAction::NextLetter, Binding::plain(Device::Y));
     write_carousel(d.path(), &k).unwrap();
     let a = App::boot(d.path());
     assert_eq!(a.carousel(), CarouselKeys::default());
