@@ -124,6 +124,31 @@ fn the_snes_cart_goes_between_the_back_and_the_front_and_the_flaps_are_under_it(
 }
 
 #[test]
+fn the_snes_cart_keeps_the_models_proportions_and_shows_its_top_edge_above_the_face() {
+    let out = draw(Platform::Snes, 0.5, false);
+    let face = corners(&out[first(&out, FACE)]);
+    let (_, top, bottom) = spans(face);
+    let height = face[3][1] - face[0][1];
+    let aspect = top / height;
+    let seen = 156.0 / 93.7 / 30f32.to_radians().cos();
+    assert!(
+        (aspect - seen).abs() < 0.12,
+        "the face is {aspect:.2}:1, the model seen from 30 degrees up is {seen:.2}:1"
+    );
+    assert!((top - bottom).abs() < top * 0.1);
+    let edge_at = last(&out, tex(ConsoleArt::SnesCartTop));
+    assert!(
+        first(&out, FACE) < edge_at,
+        "the edge is drawn after the face"
+    );
+    let edge = corners(&out[edge_at]);
+    assert!(
+        edge[0][1] < face[0][1] && (edge[2][1] - face[0][1]).abs() < 0.5,
+        "the edge sits on the face's top edge and rises above it"
+    );
+}
+
+#[test]
 fn the_snes_pop_is_two_stage_and_settles_with_a_bounce() {
     let catch = 0.35;
     let at = |s: f32| snes_insert_travel(s, catch);

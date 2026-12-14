@@ -3,6 +3,7 @@ use std::sync::OnceLock;
 use slot_gfx::OUT_W;
 
 use crate::art::decode_png_bytes;
+use crate::cart_art;
 use crate::console_art::{nes, psx, snes, SHADOW_SIZE};
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -21,10 +22,10 @@ pub const GBA_CART_W: u32 = 360;
 pub const GBA_CART_H: u32 = 212;
 pub const GB_CART_W: u32 = 312;
 pub const GB_CART_H: u32 = 337;
-pub const SNES_CART_W: u32 = 360;
-pub const SNES_CART_H: u32 = 245;
-pub const NES_CART_W: u32 = 300;
-pub const NES_CART_H: u32 = 333;
+pub const SNES_CART_W: u32 = cart_art::snes::CART_SIZE.0;
+pub const SNES_CART_H: u32 = cart_art::snes::CART_SIZE.1;
+pub const NES_CART_W: u32 = cart_art::nes::CART_SIZE.0;
+pub const NES_CART_H: u32 = cart_art::nes::CART_SIZE.1;
 pub const PSX_DISC_SIZE: u32 = 320;
 pub const BOARD_W: u32 = GBA_CART_W;
 pub const BOARD_H: u32 = GBA_CART_H;
@@ -508,6 +509,7 @@ pub enum ConsoleArt {
     SnesBody,
     SnesFlaps,
     SnesFront,
+    SnesCartTop,
     NesBand,
     NesBody,
     NesTray,
@@ -548,11 +550,12 @@ macro_rules! console_same {
 }
 
 impl ConsoleArt {
-    pub const ALL: [ConsoleArt; 14] = [
+    pub const ALL: [ConsoleArt; 15] = [
         ConsoleArt::SnesBand,
         ConsoleArt::SnesBody,
         ConsoleArt::SnesFlaps,
         ConsoleArt::SnesFront,
+        ConsoleArt::SnesCartTop,
         ConsoleArt::NesBand,
         ConsoleArt::NesBody,
         ConsoleArt::NesTray,
@@ -574,6 +577,7 @@ impl ConsoleArt {
             ConsoleArt::SnesBody => snes::BODY_SIZE,
             ConsoleArt::SnesFlaps => snes::FLAPS_SIZE,
             ConsoleArt::SnesFront => snes::FRONT_SIZE,
+            ConsoleArt::SnesCartTop => cart_art::snes::TOP_SIZE,
             ConsoleArt::NesBody => nes::BODY_SIZE,
             ConsoleArt::NesTray => nes::TRAY_SIZE,
             ConsoleArt::NesShell => nes::SHELL_SIZE,
@@ -590,6 +594,7 @@ impl ConsoleArt {
             ConsoleArt::SnesBody => console_same!("snes_body"),
             ConsoleArt::SnesFlaps => console_same!("snes_flaps"),
             ConsoleArt::SnesFront => console_same!("snes_front"),
+            ConsoleArt::SnesCartTop => console_same!("snes_cart_top"),
             ConsoleArt::NesBand => console_pair!("nes_band"),
             ConsoleArt::NesBody => console_same!("nes_body"),
             ConsoleArt::NesTray => console_same!("nes_tray"),

@@ -1,6 +1,6 @@
 """Render the SNES, NES and PlayStation layers and pack them into the app's assets.
 
-    python3 tools/console_render/build.py [snes] [nes] [psx] [--quick] [--pack-only]
+    python3 tools/console_render/build.py [snes] [nes] [psx] [snes_cart] [nes_cart] [--quick] [--pack-only]
 
 Renders go to tools/console_render/.cache (one .npy per layer, premultiplied canvas pixels);
 packing writes assets/console_*.png and crates/slot-ui/src/console_art.rs.
@@ -16,6 +16,7 @@ import bpy
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+import cart as cart_mod
 import nes as nes_mod
 import psx as psx_mod
 import snes as snes_mod
@@ -285,9 +286,26 @@ def render_snes():
     )
 
 
+# ----------------------------------------------------------------------------- shelf carts
+
+
+def render_cart(kind):
+    """The cartridge's flat face for the shelf, with its label rectangle, from the supplied model."""
+    face, rect, ext, top = cart_mod.sprite(kind, SAMPLES)
+    os.makedirs(CACHE, exist_ok=True)
+    np.save(os.path.join(CACHE, f"{kind}_cart.npy"), face.astype(np.float32))
+    if top is not None:
+        np.save(os.path.join(CACHE, f"{kind}_cart_top.npy"), top.astype(np.float32))
+    with open(os.path.join(CACHE, f"{kind}_cart.json"), "w") as f:
+        json.dump({"label": list(rect), "mm": [float(v) for v in ext]}, f)
+
+
 if __name__ == "__main__":
-    want = [a for a in sys.argv[1:] if not a.startswith("--")] or ["snes", "nes", "psx"]
+    want = [a for a in sys.argv[1:] if not a.startswith("--")] or ["snes", "nes", "psx", "snes_cart", "nes_cart"]
     if "--pack-only" not in sys.argv:
         for name in want:
             print("rendering", name, flush=True)
-            {"snes": render_snes, "nes": render_nes, "psx": render_psx}[name]()
+            if name.endswith("_cart"):
+                render_cart(name[:-5])
+            else:
+                {"snes": render_snes, "nes": render_nes, "psx": render_psx}[name]()

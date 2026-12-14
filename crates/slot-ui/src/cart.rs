@@ -5,6 +5,7 @@ use slot_store::{Cart, Outline, Platform};
 use crate::art;
 use crate::bitmaps::{self, Mould};
 use crate::board::{BOARD_H, BOARD_W};
+use crate::cart_art;
 use crate::shell::{shell_for, Finish, Shell};
 use crate::silhouette::{
     cart_mask, disc_mask, disc_print_mask, gb_cart_mask, nes_cart_mask, snes_cart_mask, GbShell,
@@ -36,23 +37,23 @@ pub const LABEL_Y: u32 = label_panel(CART_W, CART_H).1;
 pub const LABEL_W: u32 = label_panel(CART_W, CART_H).2 - LABEL_X;
 pub const LABEL_H: u32 = label_panel(CART_W, CART_H).3 - LABEL_Y;
 
-/// The SNES cart, as drawn in `assets/snes_cart.svg`: 360x245, a recessed label well across the
-/// upper middle and the connector lip below.
+/// The SNES cart, rendered from `models/snes_cart.glb` (see `tools/console_render/cart.py`): the PAL
+/// black surround and, between its sides, the blank label panel the game's art is pasted over.
 pub const SNES_CART_W: u32 = bitmaps::SNES_CART_W;
 pub const SNES_CART_H: u32 = bitmaps::SNES_CART_H;
-pub const SNES_LABEL_X: u32 = 34;
-pub const SNES_LABEL_Y: u32 = 46;
-pub const SNES_LABEL_W: u32 = 292;
-pub const SNES_LABEL_H: u32 = 132;
+pub const SNES_LABEL_X: u32 = cart_art::snes::CART_LABEL[0];
+pub const SNES_LABEL_Y: u32 = cart_art::snes::CART_LABEL[1];
+pub const SNES_LABEL_W: u32 = cart_art::snes::CART_LABEL[2];
+pub const SNES_LABEL_H: u32 = cart_art::snes::CART_LABEL[3];
 
-/// The NES cart, as drawn in `assets/nes_cart.svg`: 300x333, ridges top left, the label well, and the
-/// thumb recess with its arrow below.
+/// The NES cart, rendered from `models/nes_cart.glb`: ridges down the left and the label panel
+/// beside them, running up to the top edge.
 pub const NES_CART_W: u32 = bitmaps::NES_CART_W;
 pub const NES_CART_H: u32 = bitmaps::NES_CART_H;
-pub const NES_LABEL_X: u32 = 28;
-pub const NES_LABEL_Y: u32 = 72;
-pub const NES_LABEL_W: u32 = 244;
-pub const NES_LABEL_H: u32 = 174;
+pub const NES_LABEL_X: u32 = cart_art::nes::CART_LABEL[0];
+pub const NES_LABEL_Y: u32 = cart_art::nes::CART_LABEL[1];
+pub const NES_LABEL_W: u32 = cart_art::nes::CART_LABEL[2];
+pub const NES_LABEL_H: u32 = cart_art::nes::CART_LABEL[3];
 
 /// A disc is a square texture, `DISC_SIZE` wide, with transparent corners and centre hole, so it can
 /// be drawn turning. Radii are in texture pixels from `DISC_CENTRE` (both axes). The rim ends at

@@ -3,6 +3,7 @@ use slot_store::{Cart, Platform};
 
 use crate::bitmaps::{ConsoleArt, SLOT_W};
 use crate::cart::{cart_box, label_colour, label_text};
+use crate::cart_art;
 use crate::console_art::{nes, psx, snes};
 use crate::console_cam::{Point3, Sprite};
 use crate::icon::icon_box;
@@ -253,6 +254,8 @@ pub fn psx_pose(seat: f32, eject: bool) -> PsxPose {
     }
 }
 
+const CART_W_PX: f32 = cart_art::snes::CART_SIZE.0 as f32;
+const CART_H_PX: f32 = cart_art::snes::CART_SIZE.1 as f32;
 const SNES_CATCH: f32 = 0.6;
 const SNES_SEAT_DEPTH: f32 = 50.0;
 const SNES_ZOOM_BEGIN: f32 = 0.3;
@@ -265,7 +268,8 @@ fn snes_rise(seat: f32, eject: bool) -> f32 {
     ease_out(span(seat, 0.0, SNES_ZOOM_BEGIN)) * (1.0 - ease(span(seat, 0.88, 1.0)))
 }
 
-const NES_CART_DEPTH: f32 = 120.0;
+const NES_CART_DEPTH: f32 = cart_art::nes::CART_MM[2];
+const NES_CART_WIDTH: f32 = cart_art::nes::CART_MM[0];
 const NES_CART_FAR: f32 = -126.0;
 const NES_CART_IN: f32 = -10.0;
 const NES_DOOR_BEHIND_DEG: f32 = 50.0;
@@ -507,7 +511,7 @@ impl ConsoleChrome<'_> {
         let flaps = (ConsoleArt::SnesFlaps, snes::FLAPS_SIZE);
         self.sprite(st, &snes::FLAPS[frame], flaps, slot_alpha, out);
 
-        let (w, h) = (snes::CART_W, snes::CART_W * 245.0 / 360.0);
+        let (w, h) = (snes::CART_W, snes::CART_W * CART_H_PX / CART_W_PX);
         let z = lerp(hi_z, seat_z, travel);
         let y = snes::SLOT_Y - snes::CART_T / 2.0;
         let k = smooth(travel / SNES_CATCH);
@@ -524,6 +528,21 @@ impl ConsoleChrome<'_> {
         let cart_alpha = if seat >= 1.0 && !held { chrome } else { 1.0 };
         let shape = Shape::Quad(corners, [0.0, 0.0, 1.0, 1.0]);
         self.layers(shape.clone(), cart_alpha, out);
+        let back = cam.project([hold[0], hold[1] + snes::CART_T, hold[2]]);
+        let near = cam.project(hold);
+        let lift = [(back[0] - near[0]) * k, (back[1] - near[1]) * k];
+        let [tl, tr, ..] = corners;
+        out.push(Draw::Quad {
+            corners: [
+                [tl[0] + lift[0], tl[1] + lift[1]],
+                [tr[0] + lift[0], tr[1] + lift[1]],
+                tr,
+                tl,
+            ],
+            tex: self.faces.get(ConsoleArt::SnesCartTop),
+            uv: [0.0, 0.0, 1.0, 1.0],
+            alpha: cart_alpha,
+        });
         self.alert_on(shape, out);
         let front = if self.over { chrome } else { slot_alpha };
         let overlay = (ConsoleArt::SnesFront, snes::FRONT_SIZE);
@@ -543,7 +562,7 @@ impl ConsoleChrome<'_> {
         let tray_drop = nes::TRAY_DROP * pose.tray;
         let top_z = nes::TRAY_Z + 17.0 - tray_drop;
         let y_far = lerp(NES_CART_FAR, NES_CART_IN, pose.slide) + NES_CART_DEPTH;
-        let width = 133.0;
+        let width = NES_CART_WIDTH;
         let origin = [-width / 2.0, y_far, top_z];
         let (across, down) = ([width, 0.0, 0.0], [0.0, -NES_CART_DEPTH, 0.0]);
         let flat = |t0: f32, t1: f32| cam.slices(origin, across, down, [t0, t1], NES_STRIPS);

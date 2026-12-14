@@ -7,7 +7,9 @@ composited by the 2D draw code in `crates/slot-ui/src/console_chrome.rs`. The re
 ## Models and licences
 
 All three consoles are built from primitives in Blender (`snes.py`, `nes.py`, `psx.py`) with real-world
-millimetre proportions. No third-party mesh ships in this repository and none carries a logo or wordmark.
+millimetre proportions. No third-party console mesh ships in this repository and none carries a logo or wordmark.
+The cartridges and the PS1 jewel case are different: they come from three models supplied by the owner and kept
+in `models/` (see `models/README.md` for titles and licence status).
 
 | Console | Source | Licence |
 | --- | --- | --- |
@@ -33,7 +35,7 @@ licence was found. If they are fetched later, CC-BY requires crediting the autho
 Render the layers (about 20 minutes on CPU for all three at full quality; `--quick` for a 14-sample preview):
 
     cd tools/console_render
-    python3 -I build.py snes nes psx [--quick]
+    python3 -I build.py snes nes psx snes_cart nes_cart psx_case [--quick]
 
 This writes layers, masks and the fitted camera matrices to `.cache/` (ignored by git).
 
@@ -42,6 +44,9 @@ Pack the sprites, build the dock strips and regenerate the Rust table:
     python3 -I pack.py
 
 This writes `assets/console_*.png` and `crates/slot-ui/src/console_art.rs`, and prints the texture memory.
+`python3 -I pack.py carts` packs only the cartridge and case sprites (`assets/snes_cart*.png`, `assets/nes_cart*.png`,
+`assets/console_*_cart_top.png`, `assets/psx_case*.png`, `assets/console_psx_*.png`) into `crates/slot-ui/src/cart_art.rs`,
+so the console layers need not be rendered again.
 
 ## How it fits together
 
@@ -60,3 +65,18 @@ Media (cart faces, discs) are placed with the same camera: `build.py` fits a 3x4
 Blender's `world_to_camera_view` (reprojection error below 0.02 px, asserted) and `pack.py` emits it as
 `CAMERA` in `console_art.rs`. The Rust code projects millimetre points (slot positions, spindle, cart
 rectangles) through it, so no corner is hand-placed.
+
+## Cartridges
+
+`cart.py` renders the SNES and NES cartridge from `models/*.glb`. Each is a flat, front-on, orthographic view with a
+soft studio light, so the app can paste the game's label over it as a plain rectangle.
+
+- The label baked into the model's texture is painted out first: the SNES keeps its black PAL surround and loses
+  the white panel, the text and the logos; the NES loses its label island and the strip of it on the top edge. The
+  normal and roughness maps are flattened under the label too, so no relief of the old art survives.
+- A probe render (the label texels in pure magenta, emission only) gives the label rectangle in sprite pixels.
+  `pack.py` emits it, with the sprite size, as `CART_LABEL` and `CART_SIZE` in `cart_art.rs`; `cart.rs` takes its
+  label constants from there.
+- The gloss overlay (recess shadow, edge light, a faint glare) is drawn from the label rectangle in `pack.py`.
+- The SNES cart also gets `console_snes_cart_top.png`, its upper edge seen from straight above. `console_chrome.rs`
+  draws it along the face's top edge as the cart goes into the slot, so the cart has thickness.
