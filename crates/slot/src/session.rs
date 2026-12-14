@@ -260,6 +260,9 @@ impl Session {
                 },
             );
         }
+        if self.app.triggers_go_to_the_game() {
+            entries.retain(|e| !holds_a_trigger(e));
+        }
         if self.entries != entries {
             self.gestures.set_entries(entries.clone());
             self.entries = entries;
@@ -298,7 +301,10 @@ impl Session {
             self.pad.apply(Action::GbaUp(btn));
         }
         if let Some(emu) = &self.emu {
-            let mask = self.pad.mask(&self.app.controls());
+            let mut mask = self.pad.mask(&self.app.controls());
+            if self.app.triggers_go_to_the_game() {
+                mask.0 |= self.pad.triggers();
+            }
             if trace() && mask.0 != self.sent {
                 eprintln!("slot: pad {:#06x}", mask.0);
             }
@@ -758,4 +764,13 @@ pub(crate) fn trace() -> bool {
 
 fn launch(step: &str) {
     eprintln!("slot: launch: {step} at {:.1} ms", crate::boot_time::ms());
+}
+
+fn holds_a_trigger(e: &Entry) -> bool {
+    e.chord.modifier.is_none()
+        && matches!(e.chord.button, Btn::L2 | Btn::R2)
+        && matches!(
+            e.action,
+            Action::FfStart | Action::FfToggle | Action::RewindStart
+        )
 }

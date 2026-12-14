@@ -148,7 +148,11 @@ fn open_named(
             continue;
         }
         match LibretroCore::open_preset(path, &bios, &saves, init_options(core)) {
-            Ok(mut opened) => {
+            Ok(opened) => {
+                let mut opened = match platform.native_video() {
+                    true => opened.native(),
+                    false => opened,
+                };
                 apply_core_options(
                     &mut opened,
                     core,
@@ -177,7 +181,11 @@ pub fn palette_for(
     rom: &Path,
     link: Option<u8>,
 ) -> Option<GbColors> {
-    (link.is_none() && platform.hardware() != Platform::Gba && dmg_only(rom)).then_some(chosen)
+    (link.is_none()
+        && platform.hardware() != Platform::Gba
+        && !platform.native_video()
+        && dmg_only(rom))
+    .then_some(chosen)
 }
 
 pub fn dmg_only(rom: &Path) -> bool {
@@ -301,6 +309,7 @@ fn init_options(core: Core) -> &'static [(&'static str, &'static str)] {
             ("gambatte_gb_bootloader", "enabled"),
             ("gambatte_rumble_level", "10"),
         ],
+        Core::PcsxRearmed => &[("pcsx_rearmed_memcard2", "none")],
         _ => &[],
     }
 }
@@ -314,7 +323,7 @@ pub fn apply_core_options(
     colour: bool,
     palette: Option<GbColors>,
 ) {
-    if which != Core::Gambatte {
+    if matches!(which, Core::Mgba | Core::Gpsp) {
         core.set_option(&format!("{}_frameskip", which.as_str()), "auto");
     }
     if which == Core::Mgba {

@@ -374,7 +374,7 @@ pub fn fetch_box_art_with(
     let carts: Vec<Cart> = slot_store::scan(root)
         .unwrap_or_default()
         .into_iter()
-        .filter(|c| wants_box_art(root, c, index))
+        .filter(|c| !c.platform.native_video() && wants_box_art(root, c, index))
         .collect();
     emit(ArtEvent::Counted(carts.len()));
     let next = AtomicUsize::new(0);

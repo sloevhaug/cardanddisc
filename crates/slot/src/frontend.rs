@@ -1247,7 +1247,7 @@ impl Frontend {
         {
             let launch = self.session.launches();
             self.picture_is(Picture::Game(launch, frame.cut()), compositor);
-            compositor.upload_game(&frame);
+            compositor.upload_game_sized(&frame, frame.size());
             crate::latency::taken();
         }
         self.cart_faces.sync(self.session.app_mut(), compositor);

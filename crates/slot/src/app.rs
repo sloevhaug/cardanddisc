@@ -2721,6 +2721,9 @@ impl App {
         if self.playing_platform().hardware() != Platform::Gba {
             hidden.extend([QuickRow::GameL, QuickRow::GameR]);
         }
+        if self.playing_platform().native_video() {
+            hidden.push(QuickRow::ColourCorrection);
+        }
         #[cfg(feature = "nds")]
         if self.playing_platform() == Platform::Nds {
             hidden.extend([QuickRow::Shader]);
@@ -4208,6 +4211,10 @@ impl App {
         !self.link_active() && self.playing_platform() != Platform::Psx
     }
 
+    pub fn triggers_go_to_the_game(&self) -> bool {
+        matches!(self.phase, Phase::Playing { .. }) && self.playing_platform() == Platform::Psx
+    }
+
     pub fn records_rewind(&self) -> bool {
         #[cfg(feature = "nds")]
         if self.playing_platform() == Platform::Nds {
@@ -4901,7 +4908,7 @@ impl App {
         let (Some(root), Some(cart)) = (self.root.clone(), self.seated_cart()) else {
             return;
         };
-        if self.facts.as_ref().is_some_and(|f| f.rom == cart.rom) {
+        if cart.platform.native_video() || self.facts.as_ref().is_some_and(|f| f.rom == cart.rom) {
             return;
         }
         let (rom, platform) = (cart.rom.clone(), cart.platform);
@@ -10160,6 +10167,9 @@ impl App {
         let Some(cart) = self.shelf().carts.get(self.shelf().index) else {
             return;
         };
+        if cart.platform.native_video() {
+            return;
+        }
         let seat =
             slot_store::core_for_platform(&root, &cart.stem, cart.platform, self.state.gb_core);
         let now = self.now();
@@ -10299,6 +10309,9 @@ impl App {
         let wifi = self.wifi_up();
         let shelf = self.shelf();
         let picked = shelf.carts.get(shelf.index).cloned();
+        if picked.as_ref().is_some_and(|c| c.platform.native_video()) {
+            return;
+        }
         if picked
             .as_ref()
             .is_some_and(|c| self.studio_saving.as_deref() == Some(c.stem.as_str()))

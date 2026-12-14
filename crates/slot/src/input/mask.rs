@@ -42,6 +42,13 @@ impl Pad {
         ButtonMask(bits)
     }
 
+    pub fn triggers(&self) -> u16 {
+        [(Btn::L2, ButtonMask::L2), (Btn::R2, ButtonMask::R2)]
+            .into_iter()
+            .filter(|(b, _)| self.held.contains(b))
+            .fold(0, |bits, (_, bit)| bits | bit)
+    }
+
     pub fn clear(&mut self) {
         self.held.clear();
         self.chorded.clear();

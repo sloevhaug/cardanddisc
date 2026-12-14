@@ -31,6 +31,8 @@ pub struct GamePass {
     u_origin: gl::types::GLint,
     origin: [f32; 2],
     u_pic: gl::types::GLint,
+    u_src: gl::types::GLint,
+    size: (u32, u32),
     pic: [f32; 4],
     paper: gl::types::GLuint,
     paper_size: f32,
@@ -57,15 +59,12 @@ impl GamePass {
             crate::gl::gray_format(),
             Some(&[255]),
         );
-        let (u_rect, u_bright, u_uv, u_mode, u_paper_size, u_pic, u_fbo, u_origin);
+        let (u_rect, u_bright, u_uv, u_mode, u_paper_size, u_pic, u_fbo, u_origin, u_src);
         unsafe {
             gl::UseProgram(prog);
             gl::Uniform1i(crate::gl::uniform_location(prog, "u_game"), 0);
-            gl::Uniform2f(
-                crate::gl::uniform_location(prog, "u_src"),
-                SRC_W as f32,
-                SRC_H as f32,
-            );
+            u_src = crate::gl::uniform_location(prog, "u_src");
+            gl::Uniform2f(u_src, SRC_W as f32, SRC_H as f32);
             gl::Uniform2f(
                 crate::gl::uniform_location(prog, "u_target"),
                 OUT_W as f32,
@@ -99,6 +98,8 @@ impl GamePass {
             u_origin,
             origin: [0.0, 0.0],
             u_pic,
+            u_src,
+            size: (SRC_W, SRC_H),
             pic: WHOLE_TEXTURE,
             paper,
             paper_size: 1.0,
@@ -221,8 +222,16 @@ impl GamePass {
     }
 
     pub fn upload(&mut self, xrgb8888: &[u8], quad: &Quad) {
-        if xrgb8888.len() < (SRC_W * SRC_H * 4) as usize {
+        self.upload_sized(xrgb8888, (SRC_W, SRC_H), quad);
+    }
+
+    pub fn upload_sized(&mut self, xrgb8888: &[u8], size: (u32, u32), quad: &Quad) {
+        let (w, h) = size;
+        if size.0 == 0 || size.1 == 0 || xrgb8888.len() < (w * h * 4) as usize {
             return;
+        }
+        if size != self.size {
+            self.resize(size);
         }
         let last = self.game[self.at];
         self.at = 1 - self.at;
@@ -236,8 +245,8 @@ impl GamePass {
                 0,
                 0,
                 0,
-                SRC_W as i32,
-                SRC_H as i32,
+                w as i32,
+                h as i32,
                 gl::BGRA,
                 gl::UNSIGNED_BYTE,
                 xrgb8888.as_ptr() as *const std::ffi::c_void,
@@ -248,6 +257,19 @@ impl GamePass {
             FrameBlend::Mix => self.ghost.mix(game, last, quad),
             FrameBlend::Ghosting => self.ghost.respond(game, self.lcd.response(), quad),
         }
+    }
+
+    fn resize(&mut self, size: (u32, u32)) {
+        let filter = match size == (SRC_W, SRC_H) {
+            true => gl::NEAREST,
+            false => gl::LINEAR,
+        };
+        unsafe { gl::DeleteTextures(2, self.game.as_ptr()) };
+        self.game = [0, 1]
+            .map(|_| crate::gl::texture(size.0, size.1, filter, gl::CLAMP_TO_EDGE, gl::BGRA, None));
+        self.size = size;
+        self.at = 0;
+        self.cut();
     }
 
     pub fn draw(&self, quad: &Quad) {
@@ -262,14 +284,21 @@ impl GamePass {
             FrameBlend::Off => game,
             FrameBlend::Mix | FrameBlend::Ghosting => self.ghost.texture().unwrap_or(game),
         };
-        self.draw_source(shown, quad, src, self.layout);
+        self.draw_source(shown, quad, src, self.layout, self.size);
     }
 
     pub fn draw_still(&self, tex: gl::types::GLuint, quad: &Quad) {
-        self.draw_source(tex, quad, self.src, self.layout);
+        self.draw_source(tex, quad, self.src, self.layout, (SRC_W, SRC_H));
     }
 
-    fn draw_source(&self, tex: gl::types::GLuint, quad: &Quad, src: [f32; 4], layout: [f32; 4]) {
+    fn draw_source(
+        &self,
+        tex: gl::types::GLuint,
+        quad: &Quad,
+        src: [f32; 4],
+        layout: [f32; 4],
+        size: (u32, u32),
+    ) {
         let (x, y, w, h) = placed_in(self.frame(), layout);
         let bright = if self.fills {
             1.0
@@ -285,6 +314,7 @@ impl GamePass {
         unsafe {
             gl::UseProgram(self.prog);
             gl::Uniform4f(self.u_rect, x, y, w, h);
+            gl::Uniform2f(self.u_src, size.0 as f32, size.1 as f32);
             gl::Uniform4f(self.u_uv, src[0], src[1], src[2], src[3]);
             gl::Uniform1f(self.u_bright, bright);
             gl::Uniform1f(self.u_mode, self.effect.mode());

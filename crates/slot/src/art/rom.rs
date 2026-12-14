@@ -100,6 +100,6 @@ pub fn missing_art(root: &Path) -> Vec<Cart> {
     slot_store::scan(root)
         .unwrap_or_default()
         .into_iter()
-        .filter(|c| c.label.is_none())
+        .filter(|c| c.label.is_none() && !c.platform.native_video())
         .collect()
 }
