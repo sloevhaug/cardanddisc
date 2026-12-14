@@ -229,9 +229,7 @@ pub fn cart_box(platform: Platform) -> (u32, u32) {
         Platform::Gba | Platform::Gbav | Platform::Snes => Shape::Gba,
         #[cfg(feature = "nds")]
         Platform::Nds => Shape::Ds,
-        Platform::Gb | Platform::Gbc | Platform::Nes | Platform::Psx => {
-            Shape::Gb(GbShell::Notched)
-        }
+        Platform::Gb | Platform::Gbc | Platform::Nes | Platform::Psx => Shape::Gb(GbShell::Notched),
     });
     (s.w, s.h)
 }

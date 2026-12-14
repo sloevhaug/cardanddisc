@@ -75,6 +75,16 @@ pub fn tmp_root_with_gbc_carts(stems: &[&str]) -> TempDir {
     d
 }
 
+pub fn tmp_root_with_console_carts(platform: CartPlatform, stems: &[&str]) -> TempDir {
+    let d = tmp_root();
+    let dir = d.path().join("Games").join(platform.dir_name());
+    std::fs::create_dir_all(&dir).expect("create console dir");
+    for stem in stems {
+        std::fs::write(cart_path(&d, platform, stem), vec![0u8; 0x200]).expect("write rom");
+    }
+    d
+}
+
 pub fn write_gb_cart(d: &TempDir, stem: &str, title: &str) {
     assert!(
         title.len() <= 11,

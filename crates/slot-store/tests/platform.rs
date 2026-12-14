@@ -4,7 +4,10 @@ use slot_store::Platform;
 #[test]
 fn every_platform_has_a_directory() {
     let names: Vec<&str> = Platform::ALL.iter().map(|p| p.dir_name()).collect();
-    assert_eq!(names, vec!["GBA", "GBAV", "GBC", "GB"]);
+    assert_eq!(
+        names,
+        vec!["GBA", "GBAV", "GBC", "GB", "SNES", "NES", "PSX"]
+    );
 }
 
 #[cfg(not(feature = "nds"))]
@@ -12,7 +15,15 @@ fn every_platform_has_a_directory() {
 fn every_platform_is_a_shelf_of_its_own() {
     assert_eq!(
         Platform::ALL,
-        [Platform::Gba, Platform::Gbav, Platform::Gbc, Platform::Gb]
+        [
+            Platform::Gba,
+            Platform::Gbav,
+            Platform::Gbc,
+            Platform::Gb,
+            Platform::Snes,
+            Platform::Nes,
+            Platform::Psx
+        ]
     );
     for (i, p) in Platform::ALL.iter().enumerate() {
         assert!(
@@ -61,7 +72,10 @@ fn nds_is_a_platform_with_its_own_folder() {
             Platform::Gba,
             Platform::Gbav,
             Platform::Gbc,
-            Platform::Gb
+            Platform::Gb,
+            Platform::Snes,
+            Platform::Nes,
+            Platform::Psx
         ]
     );
 }
@@ -70,4 +84,40 @@ fn nds_is_a_platform_with_its_own_folder() {
 #[test]
 fn an_sp_build_has_no_nds_platform() {
     assert!(Platform::ALL.iter().all(|p| p.dir_name() != "NDS"));
+}
+
+#[test]
+fn the_consoles_have_their_own_names_folders_and_pictures() {
+    for (platform, name, dir, picture) in [
+        (Platform::Snes, "Super Nintendo", "SNES", (256, 224)),
+        (
+            Platform::Nes,
+            "Nintendo Entertainment System",
+            "NES",
+            (256, 240),
+        ),
+        (Platform::Psx, "PlayStation", "PSX", (320, 240)),
+    ] {
+        assert_eq!(platform.name(), name);
+        assert_eq!(platform.dir_name(), dir);
+        assert_eq!(platform.picture(), picture);
+        assert_eq!(platform.hardware(), platform);
+    }
+}
+
+#[test]
+fn the_consoles_take_their_own_extensions() {
+    use std::path::Path;
+    assert!(Platform::Snes.accepts(Path::new("Super Metroid.SFC")));
+    assert!(Platform::Snes.accepts(Path::new("Super Metroid.smc")));
+    assert!(!Platform::Snes.accepts(Path::new("Super Metroid.nes")));
+    assert!(Platform::Nes.accepts(Path::new("Metroid.nes")));
+    assert!(!Platform::Nes.accepts(Path::new("Metroid.sfc")));
+    for ext in ["chd", "cue", "pbp", "m3u", "CUE"] {
+        assert!(Platform::Psx.accepts(Path::new(&format!("Crash.{ext}"))));
+    }
+    for ext in ["bin", "iso", "img", "gba"] {
+        assert!(!Platform::Psx.accepts(Path::new(&format!("Crash.{ext}"))));
+    }
+    assert!(!Platform::Gba.accepts(Path::new("Crash.chd")));
 }

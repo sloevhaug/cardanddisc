@@ -1,6 +1,9 @@
 mod common;
 
-use common::{tmp_root_with_carts, tmp_root_with_gb_carts, tmp_root_with_gbc_carts, StubSnapshot};
+use common::{
+    tmp_root_with_carts, tmp_root_with_console_carts, tmp_root_with_gb_carts,
+    tmp_root_with_gbc_carts, StubSnapshot,
+};
 use slot::app::{App, Phase};
 use slot::video_mode::VideoMode;
 use slot_gfx::{GameLayout, TexId, WHOLE_TEXTURE};
@@ -22,6 +25,9 @@ fn root_for(platform: Platform) -> TempDir {
             rom[0xa0..0xa4].copy_from_slice(b"GAME");
             std::fs::write(dir.join("Game.gba"), rom).unwrap();
             d
+        }
+        Platform::Snes | Platform::Nes | Platform::Psx => {
+            tmp_root_with_console_carts(platform, &["Game", "Zzz"])
         }
         #[cfg(feature = "nds")]
         Platform::Nds => {

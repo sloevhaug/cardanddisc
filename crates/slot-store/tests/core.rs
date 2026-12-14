@@ -304,8 +304,40 @@ fn writing_a_core_moves_a_line_without_a_system_onto_one_with() {
 
 #[cfg(not(feature = "nds"))]
 #[test]
-fn the_core_list_has_three_entries() {
-    assert_eq!(Core::ALL.len(), 3);
+fn the_core_list_has_six_entries() {
+    assert_eq!(Core::ALL.len(), 6);
+}
+
+#[test]
+fn each_console_runs_its_one_core() {
+    for (platform, core, name, text) in [
+        (Platform::Snes, Core::Snes9x, "snes9x", "Snes9x"),
+        (Platform::Nes, Core::Fceumm, "fceumm", "FCEUmm"),
+        (
+            Platform::Psx,
+            Core::PcsxRearmed,
+            "pcsx_rearmed",
+            "PCSX ReARMed",
+        ),
+    ] {
+        assert_eq!(core.as_str(), name);
+        assert_eq!(core.text(), text);
+        assert_eq!(Core::pair(platform), [core, core]);
+        for other in Core::ALL {
+            assert_eq!(
+                other.runs(platform),
+                other == core,
+                "{other:?} on {platform:?}"
+            );
+        }
+        assert!(!core.runs(Platform::Gba));
+        assert!(!core.runs(Platform::Gb));
+        let d = root_with(Some("x=mgba\n"));
+        for gb_core in [Core::Mgba, Core::Gambatte] {
+            assert_eq!(core_for_platform(d.path(), "x", platform, gb_core), core);
+            assert_eq!(core_for_platform(d.path(), "y", platform, gb_core), core);
+        }
+    }
 }
 
 #[cfg(feature = "nds")]

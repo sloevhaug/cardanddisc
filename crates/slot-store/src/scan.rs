@@ -123,10 +123,7 @@ fn playlisted(entries: &[std::fs::DirEntry]) -> HashSet<String> {
     entries
         .iter()
         .map(|e| e.path())
-        .filter(|p| {
-            p.extension()
-                .is_some_and(|x| x.eq_ignore_ascii_case("m3u"))
-        })
+        .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("m3u")))
         .filter_map(|p| std::fs::read_to_string(p).ok())
         .flat_map(|text| {
             text.lines()
