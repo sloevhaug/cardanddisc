@@ -218,18 +218,26 @@ fn the_nes_cart_lies_flat_foreshortened_and_slides_into_the_dark() {
         top < 0.95 * nbottom,
         "the far edge ({top}) is not narrower than the near edge ({nbottom})"
     );
-    let alphas: Vec<f32> = out
+    let shades: Vec<f32> = out
         .iter()
-        .filter(|d| id(d) == Some(FACE))
-        .map(|d| match d {
-            Draw::Quad { alpha, .. } => *alpha,
-            _ => 1.0,
+        .filter_map(|d| match d {
+            Draw::Rect { colour, y, .. } if colour[..3] == [0.0, 0.0, 0.0] && *y < 400.0 => {
+                Some(colour[3])
+            }
+            _ => None,
         })
         .collect();
+    assert!(shades.len() > 3, "the far edge is not shaded");
     assert!(
-        alphas[0] < *alphas.last().unwrap(),
+        shades[0] > *shades.last().unwrap(),
         "the far edge is not darker"
     );
+    let early = draw(Platform::Nes, 0.3, false);
+    let opaque = early.iter().all(|d| match d {
+        Draw::Quad { tex, alpha, .. } if *tex == FACE => *alpha > 0.99,
+        _ => true,
+    });
+    assert!(opaque, "a strip outside the cavity is see-through");
     let deeper = draw(Platform::Nes, 0.6, false)
         .iter()
         .filter(|d| id(d) == Some(FACE))
@@ -380,8 +388,22 @@ fn the_other_carts_step_aside_for_the_new_consoles_and_come_back() {
     for c in [Console::Nes, Console::Psx] {
         assert_eq!(recede(c, 0.0, false), 0.0);
         assert_eq!(recede(c, 1.0, false), 1.0);
-        assert_eq!(recede(c, 1.0, true), 0.0, "{c:?} ejecting starts closed");
-        assert!(recede(c, 0.0, true) == 0.0 || recede(c, 0.0, true) <= 1.0);
+        assert_eq!(
+            recede(c, 1.0, true),
+            1.0,
+            "{c:?} ejecting starts stepped aside"
+        );
+        assert_eq!(
+            recede(c, 0.0, true),
+            0.0,
+            "{c:?} ejecting ends with the row back"
+        );
+        let mut was = 1.0;
+        for i in (0..=100).rev() {
+            let now = recede(c, i as f32 / 100.0, true);
+            assert!(now <= was + 1e-6, "{c:?} the row stepped back out at {i}");
+            was = now;
+        }
         assert!(recede(c, 0.3, false) > 0.99, "{c:?} steps aside early");
     }
     assert_eq!(recede(Console::Handheld, 0.37, false), 0.37);
@@ -409,4 +431,63 @@ fn a_refused_cart_is_the_insert_run_backwards_and_ends_on_the_shelf() {
             "{p:?}: {rect:?} vs {rest}"
         );
     }
+}
+
+#[test]
+fn the_snes_front_hides_everything_below_the_lip() {
+    let (w, h) = ConsoleArt::SnesFront.size();
+    for light in [false, true] {
+        let px = ConsoleArt::SnesFront.pixels(light);
+        for y in 26..h {
+            for x in 0..w {
+                let a = px[((y * w + x) * 4 + 3) as usize];
+                assert_eq!(a, 255, "light {light}: a hole in the front at {x},{y}");
+            }
+        }
+        let open = (230..490)
+            .filter(|&x| px[((12 * w + x) * 4 + 3) as usize] == 0)
+            .count();
+        assert!(
+            open > 200,
+            "light {light}: the opening is only {open} px wide"
+        );
+    }
+}
+
+#[test]
+fn the_psx_lid_and_disc_ride_the_console_down() {
+    let lid = tex(ConsoleArt::PsxLid);
+    let lowest = |seat: f32| {
+        draw(Platform::Psx, seat, true)
+            .iter()
+            .filter_map(|d| match d {
+                Draw::Quad { corners, tex, .. } if *tex == lid => {
+                    Some(corners.iter().map(|c| c[1]).fold(f32::MAX, f32::min))
+                }
+                _ => None,
+            })
+            .next()
+    };
+    let near_end = lowest(0.02).expect("the lid was not drawn");
+    let sunk = lowest(0.005).expect("the lid was not drawn");
+    assert!(sunk > near_end, "the lid did not follow the console down");
+    assert!(
+        sunk > 400.0,
+        "a lid {sunk} px high is left floating over a sunk console"
+    );
+}
+
+#[test]
+fn the_psx_disc_lands_on_the_shelf_the_right_way_up() {
+    let end = psx_pose(0.0, true).turns;
+    assert!(
+        (end - end.round()).abs() < 1e-3,
+        "the disc lands at {end} turns"
+    );
+    let before = psx_pose(0.01, true).turns;
+    assert!(
+        (end - before).abs() < 0.02,
+        "the disc snaps {} turns at the end",
+        end - before
+    );
 }

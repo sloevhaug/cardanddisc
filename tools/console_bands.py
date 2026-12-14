@@ -138,7 +138,7 @@ def snes_back(t, flaps=True):
         W,
         58,
         body
-        + f'<path d="{snes_window(-2, 30)}" fill="url(#sd)"/>'
+        + f'<path d="{snes_window(-2, 26)}" fill="url(#sd)"/>'
         + wall
         + shut
         + snes_decor(t),
@@ -150,11 +150,11 @@ def snes_front_body(t):
     g, body = snes_body(t)
     x0, x1 = SNES_WIN
     edge_hi, edge_lo = t.c("#f4f3ef"), t.c("#85837f")
-    hole = snes_window(-4, 30)
+    hole = snes_window(-4, 24)
     shape = f'<path d="M0 0H{W}V58H0Z {hole}" fill="url(#sb)" fill-rule="evenodd"/>'
     bevel = (
-        f'<path d="{snes_window(0, 28.5)}" fill="none" stroke="{edge_lo}" stroke-width="2"/>'
-        f'<path d="{snes_window(0, 31)}" fill="none" stroke="{edge_hi}" stroke-width="1.2" opacity="0.8"/>'
+        f'<path d="{snes_window(-3, 22.5)}" fill="none" stroke="{edge_lo}" stroke-width="2"/>'
+        f'<path d="{snes_window(-3, 25)}" fill="none" stroke="{edge_hi}" stroke-width="1.2" opacity="0.8"/>'
     )
     return g, shape + bevel + snes_decor(t)
 
@@ -170,10 +170,10 @@ def snes_plugged(t):
     cart = t.c("#a8a6a1", "#55544f")
     deep = lin("sd", [(0, t.c("#050507", "#020203")), (1, t.c("#1b1b21", "#0d0d11"))])
     top = (
-        f'<path d="{snes_window(-2, 28.5)}" fill="url(#sd)"/>'
-        + rect(240, 0, 240, 28, cart)
+        f'<path d="{snes_window(-2, 22.5)}" fill="url(#sd)"/>'
+        + rect(240, 0, 240, 22, cart)
         + rect(240, 0, 240, 3, t.c("#d3d1cc", "#7e7d78"))
-        + "".join(line(250 + i * 10, 8, 250 + i * 10, 24, t.c("#8c8a85", "#3f3e3b"), 2) for i in range(23))
+        + "".join(line(250 + i * 10, 7, 250 + i * 10, 19, t.c("#8c8a85", "#3f3e3b"), 2) for i in range(23))
     )
     fg, _ = snes_flap_pair(t)
     y = FLAP_Y
@@ -214,6 +214,36 @@ def nes_body(t):
     parts.append(line(0, NES_H - 20, W, NES_H - 20, lo, 1.5))
     parts.append(ell(556, 34, 3.2, 3.2, t.c("#c23a2c", "#6a2018")))
     parts.append(ell(556, 33.4, 1.4, 1.2, t.c("#f08a78", "#a04a3c")))
+    shade = (
+        '<linearGradient id="ns" x1="0" y1="0" x2="1" y2="0">'
+        '<stop offset="0" stop-color="#000" stop-opacity="0.16"/>'
+        '<stop offset="0.18" stop-color="#000" stop-opacity="0"/>'
+        '<stop offset="0.82" stop-color="#000" stop-opacity="0"/>'
+        '<stop offset="1" stop-color="#000" stop-opacity="0.16"/></linearGradient>'
+    )
+    parts.append(f'<defs>{shade}</defs>' + rect(0, 0, W, NES_H, "url(#ns)"))
+    # panel seams down the front, a recessed lower panel with vents and a name plate
+    for x in (112, 608):
+        parts.append(line(x, 22, x, NES_H - 20, lo, 1.5))
+        parts.append(line(x + 1.5, 22, x + 1.5, NES_H - 20, t.c("#ecebe5"), 1, 'opacity="0.7"'))
+    parts.append(rect(0, NES_H - 20, W, 20, t.c("#aeaba3"), 0, 'opacity="0.55"'))
+    parts.append(rect(0, NES_H - 18.5, W, 1.2, t.c("#e4e2db"), 0, 'opacity="0.8"'))
+    for x0 in (30, 566):
+        for i in range(6):
+            parts.append(rect(x0 + i * 20, NES_H - 14, 12, 4, lo, 2))
+    parts.append(rect(40, 76, 128, 26, lo, 4))
+    parts.append(rect(41.5, 77.5, 125, 23, t.c("#cfccc4"), 3))
+    parts.append(rect(50, 84, 70, 3, t.c("#a29f97"), 1.5))
+    parts.append(rect(50, 91, 44, 3, t.c("#a29f97"), 1.5))
+    parts.append(rect(552, 76, 128, 26, lo, 4))
+    parts.append(rect(553.5, 77.5, 125, 23, t.c("#cfccc4"), 3))
+    for i in range(5):
+        parts.append(rect(566 + i * 20, 84, 12, 10, t.c("#9d9a92"), 2))
+    parts.append(
+        f'<filter id="gr" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" '
+        f'baseFrequency="0.9" numOctaves="2" seed="3"/><feColorMatrix type="saturate" values="0"/></filter>'
+        f'<rect width="{W}" height="{NES_H}" filter="url(#gr)" opacity="0.07"/>'
+    )
     # frame round the opening
     parts.append(rect(ox - 9, oy - 9, ow + 18, oh + 18, lo, 9))
     parts.append(rect(ox - 6, oy - 6, ow + 12, oh + 12, t.c("#7e7b74", "#262522"), 7))
@@ -227,7 +257,10 @@ def nes_interior(t):
     s = rect(ox, oy, ow, oh, "url(#ni)", 4)
     s += rect(ox, oy, 10, oh, "#000000", 3, 'opacity="0.55"')
     s += rect(ox + ow - 10, oy, 10, oh, "#000000", 3, 'opacity="0.55"')
+    s += rect(ox, oy, ow, 14, "#000000", 4, 'opacity="0.5"')
     s += rect(ox + 14, oy + oh - 24, ow - 28, 12, "#07070a", 2)
+    s += rect(ox + 14, oy + oh - 25, ow - 28, 1.6, "#3a3a44", 0.8)
+    s += rect(ox + 14, oy + oh - 12, ow - 28, 1.2, "#2a2a32", 0.6)
     for i in range(9):
         s += rect(ox + 30 + i * 32, oy + oh - 22, 14, 8, "#14141a", 1)
     return g, s

@@ -98,7 +98,7 @@ pub fn recede(console: Console, seat: f32, eject: bool) -> f32 {
     match (console, eject) {
         (Console::Handheld | Console::Snes, _) => seat,
         (Console::Nes | Console::Psx, false) => ease(span(seat, 0.0, 0.3)),
-        (Console::Nes | Console::Psx, true) => ease(span(1.0 - seat, 0.0, 0.5)),
+        (Console::Nes | Console::Psx, true) => 1.0 - ease(span(1.0 - seat, 0.45, 0.85)),
     }
 }
 
@@ -106,7 +106,8 @@ const SNES_SLOT_X: f32 = 222.0;
 const SNES_FLAP_Y: f32 = 7.0;
 const SNES_FLAP_W: f32 = 138.0;
 const SNES_FLAP_H: f32 = 14.0;
-const SNES_FLAP_SAG: f32 = 18.0;
+const SNES_FLAP_SAG: f32 = 10.0;
+const SNES_FLAP_FOLD: f32 = 0.5;
 const SNES_CATCH_IN: f32 = 0.44;
 const SNES_CATCH_OUT: f32 = 0.60;
 const SNES_RESIST: f32 = 0.06;
@@ -155,7 +156,8 @@ const NES_TRAY_H: f32 = 13.0;
 const NES_TRAY_DROP: f32 = 12.0;
 const NES_FLAT_DEPTH: f32 = 62.0;
 const NES_FLAT_W: f32 = 240.0;
-const NES_STRIPS: usize = 7;
+const NES_STRIPS: usize = 14;
+const NES_FAR_SHADE: f32 = 0.45;
 const NES_DOOR_OPEN_DEG: f32 = 84.0;
 
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -247,24 +249,30 @@ fn spun_up(s: f32) -> (f32, f32) {
     (turns, u)
 }
 
+fn travelled_at(from: f32, to: f32, e: f32) -> f32 {
+    let u = span(e, from, to);
+    match e < to {
+        true => e - (to - from) * (u.powi(6) - 3.0 * u.powi(5) + 2.5 * u.powi(4)),
+        false => to - 0.5 * (to - from),
+    }
+}
+
 pub fn psx_pose(seat: f32, eject: bool) -> PsxPose {
     let s = seat.clamp(0.0, 1.0);
     if eject {
         let e = 1.0 - s;
         let (from, to) = (PSX_EJECT_SPIN_AT, PSX_EJECT_LIFT_AT);
         let slow = 1.0 - ease(span(e, from, to));
-        let u = span(e, from, to);
-        let travelled = match e < to {
-            true => e - (to - from) * (u.powi(6) - 3.0 * u.powi(5) + 2.5 * u.powi(4)),
-            false => to - 0.5 * (to - from),
-        };
+        let travelled = travelled_at(from, to, e);
+        let rest = PSX_EJECT_TURNS * travelled_at(from, to, to);
+        let squared = (rest.ceil() - rest) * ease(span(e, to, 0.86));
         return PsxPose {
             rise: ease_out(span(e, 0.0, 0.20)) * (1.0 - ease(span(e, 0.90, 1.0))),
             lid: ease(span(e, 0.02, 0.20)) * (1.0 - ease_in(span(e, 0.76, PSX_EJECT_THUNK_AT))),
             fly: ease(1.0 - span(e, 0.52, 0.86)),
             lower: 1.0 - ease_out(span(e, PSX_EJECT_LIFT_AT, 0.52)),
             press: 0.0,
-            turns: PSX_EJECT_TURNS * travelled,
+            turns: PSX_EJECT_TURNS * travelled + squared,
             speed: slow,
         };
     }
@@ -417,7 +425,7 @@ impl ConsoleChrome<'_> {
         let x = centre[0] + (canvas.w / 2.0 - centre[0]) * k - cw / 2.0;
         let y = foot0 + (seated_foot - foot0) * travel - chh;
 
-        let push = smooth((y + chh - (band + SNES_FLAP_Y + 6.0)) / 26.0);
+        let push = smooth((y + chh - (band - 6.0)) / 22.0);
         self.flaps(ax, band, push, slot_alpha, out);
 
         let cart_alpha = if seat >= 1.0 && !held { chrome } else { 1.0 };
@@ -432,7 +440,7 @@ impl ConsoleChrome<'_> {
         let tex = self.faces.get(ConsoleArt::SnesFlaps);
         let (x, y) = (ax + SNES_SLOT_X, band + SNES_FLAP_Y);
         let sag = push * SNES_FLAP_SAG;
-        let half = SNES_FLAP_W - 1.0;
+        let half = (SNES_FLAP_W - 1.0) * (1.0 - SNES_FLAP_FOLD * push);
         let seam = 276.0;
         out.push(Draw::Quad {
             corners: [
@@ -614,21 +622,22 @@ impl ConsoleChrome<'_> {
         }
         let angle = pose.lid * PSX_LID_OPEN_DEG;
         let behind_disc = angle > PSX_VIEW_DEG;
-        if behind_disc {
-            self.psx_lid(ax, band, angle, out);
+        let hinge = band + PSX_LID_BACK + PSX_RISE - rise;
+        if behind_disc && !shut {
+            self.psx_lid(ax, hinge, angle, out);
         }
         self.psx_disc(ax, band, pose, out);
-        if !behind_disc {
-            self.psx_lid(ax, band, angle, out);
+        if !behind_disc && !shut {
+            self.psx_lid(ax, hinge, angle, out);
         }
     }
 
-    fn psx_lid(&self, ax: f32, band: f32, angle: f32, out: &mut Vec<Draw>) {
+    fn psx_lid(&self, ax: f32, back: f32, angle: f32, out: &mut Vec<Draw>) {
         let off = PSX_LID_DEPTH * (PSX_VIEW_DEG - angle).to_radians().sin();
         if off.abs() < 1.0 {
             return;
         }
-        let (x, back) = (ax + PSX_LID_X, band + PSX_LID_BACK);
+        let x = ax + PSX_LID_X;
         let (w, free) = (PSX_LID_W as f32, back + off);
         let tex = match angle > PSX_VIEW_DEG {
             true => self.faces.get(ConsoleArt::PsxLidUnder),
@@ -645,7 +654,7 @@ impl ConsoleChrome<'_> {
     fn psx_disc(&self, ax: f32, band: f32, pose: PsxPose, out: &mut Vec<Draw>) {
         let (centre, w0, _, _) = self.start();
         let disc = DISC_SIZE as f32;
-        let hub = [ax + 360.0, band + PSX_HUB_Y];
+        let hub = [ax + 360.0, band + PSX_HUB_Y + PSX_RISE * (1.0 - pose.rise)];
         let hover = [hub[0], hub[1] - PSX_HOVER];
         let fly = pose.fly;
         let tilt = ease(span(fly, 0.2, 1.0));
@@ -754,24 +763,36 @@ fn strips(
         let k = pn / (pf + pn);
         [lerp(a[0], b[0], k), lerp(a[1], b[1], k)]
     };
-    let hidden = 0.8 * reveal;
+    let hidden = 0.92 * reveal - 0.12;
+    let overlap = 0.5 / NES_STRIPS as f32;
     for i in 0..NES_STRIPS {
         let (v0, v1) = (
             i as f32 / NES_STRIPS as f32,
             (i + 1) as f32 / NES_STRIPS as f32,
         );
         let mid = (v0 + v1) / 2.0;
-        let seen = smooth((mid - hidden) / 0.12);
-        let depth = 1.0 - flat * 0.3 * (1.0 - mid);
-        let a = alpha * seen * depth;
+        let a = alpha * smooth((mid - hidden) / 0.12);
         if a < 0.01 {
             continue;
         }
+        let v1 = (v1 + overlap).min(1.0);
         out.push(Draw::Quad {
             corners: [at(0, v0), at(1, v0), at(1, v1), at(0, v1)],
             tex,
             uv: [0.0, v0, 1.0, v1 - v0],
             alpha: a,
         });
+        let shade = flat * NES_FAR_SHADE * (1.0 - mid) * a;
+        if shade > 0.004 {
+            let (l, r) = (at(0, v0), at(1, v0));
+            let (l2, r2) = (at(0, v1), at(1, v1));
+            out.push(Draw::Rect {
+                x: l[0].max(l2[0]),
+                y: l[1],
+                w: r[0].min(r2[0]) - l[0].max(l2[0]),
+                h: l2[1] - l[1],
+                colour: [0.0, 0.0, 0.0, shade],
+            });
+        }
     }
 }
