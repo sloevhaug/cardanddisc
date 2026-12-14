@@ -13,13 +13,13 @@ use slot_store::{
     BRIGHTNESS_MAX, DIM_MAX, RING_MAX, SUNLIGHT_MAX, VOLUME_MAX,
 };
 use slot_ui::{
-    Console, ConsoleChrome, ConsoleFaces,
     board_from_shaped, draw_empty_slot, draw_footer, draw_ground, draw_sticker, ease, footer_ink,
     grown, lid_at, lid_from_shaped, lift_of, repeat_gap, seats, shelf_cart_shaped, BezelArt,
-    ClockFaces, ClockPicker, ClockRow, ClockScreen, Draw, FfState, GbShell, Guide, Hud, HudKind,
-    Icon, LinkBadge, Millis, Placed, Polaroids, PowerChoice, QuickMenu, QuickMenuFaces, QuickRow,
-    QuickValue, Refusal, Seats, Shelf, ShotMode, ShotViewer, SlotChrome, TexId, Toast, CART_W,
-    GBA_SEATS, HINT_EDGE, HOP_LIFT, MOUTH_H, REPEAT_DELAY_MS, SHADOW_H, SHADOW_W, TURN_PAD,
+    ClockFaces, ClockPicker, ClockRow, ClockScreen, Console, ConsoleChrome, ConsoleFaces, Draw,
+    FfState, GbShell, Guide, Hud, HudKind, Icon, LinkBadge, Millis, Placed, Polaroids, PowerChoice,
+    QuickMenu, QuickMenuFaces, QuickRow, QuickValue, Refusal, Seats, Shelf, ShotMode, ShotViewer,
+    SlotChrome, TexId, Toast, CART_W, GBA_SEATS, HINT_EDGE, HOP_LIFT, MOUTH_H, REPEAT_DELAY_MS,
+    SHADOW_H, SHADOW_W, TURN_PAD,
 };
 
 use crate::art::jobs::{no_art_jobs, ArtEvent, ArtJob, ArtJobs};
@@ -39,8 +39,8 @@ use crate::link_start::{link_port, LinkFail, LinkProgress, LinkStarter, LinkStep
 use crate::loading_mark::LoadingMark;
 use crate::persist::{self, Snapshot};
 use crate::print_scene::{print_draws, Cue, PrintArtState, PrintFrame, PrintTextures};
-use crate::seat_spec::{self, cue_between, SeatSpec};
 use crate::romm::{no_romm_jobs, PairFail, RommEvent, RommJob, RommJobs};
+use crate::seat_spec::{self, cue_between, SeatSpec};
 use crate::server::{ServerNet, ServerPaper, ServerSession};
 use crate::shelf_slide::{ShelfSlide, SLIDE_MS};
 use crate::unwrap_scene::{unwrap_draws, UnwrapScene, UnwrapTextures};
@@ -8025,8 +8025,14 @@ impl App {
             Phase::Inserting { cart, resumed, .. } => {
                 if !resumed {
                     self.draw_background(out);
-                    self.shelf()
-                        .draw_row(self.canvas(), Some(cart), 0.0, self.recede(cart), 1.0, out);
+                    self.shelf().draw_row(
+                        self.canvas(),
+                        Some(cart),
+                        0.0,
+                        self.recede(cart),
+                        1.0,
+                        out,
+                    );
                 }
                 self.chrome(cart, 0.0, out);
             }

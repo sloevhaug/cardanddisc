@@ -2,8 +2,8 @@ use slot_gfx::{Canvas, Draw, TexId};
 use slot_store::{Cart, Platform};
 
 use crate::bitmaps::{
-    ConsoleArt, NES_DOOR_H, NES_DOOR_W, NES_TALL_H, PSX_LID_W, PSX_SHADOW_H,
-    PSX_SHADOW_W, PSX_TALL_H, SLOT_W,
+    ConsoleArt, NES_DOOR_H, NES_DOOR_W, NES_TALL_H, PSX_LID_W, PSX_SHADOW_H, PSX_SHADOW_W,
+    PSX_TALL_H, SLOT_W,
 };
 use crate::cart::{cart_box, label_colour, label_text, seated_box, DISC_SIZE};
 use crate::icon::icon_box;
@@ -51,7 +51,10 @@ impl ConsoleFaces {
     pub fn band(&self, console: Console) -> Option<(TexId, TexId)> {
         match console {
             Console::Handheld => None,
-            Console::Snes => Some((self.get(ConsoleArt::SnesBack), self.get(ConsoleArt::SnesFront))),
+            Console::Snes => Some((
+                self.get(ConsoleArt::SnesBack),
+                self.get(ConsoleArt::SnesFront),
+            )),
             Console::Nes => Some((self.get(ConsoleArt::NesBand), self.get(ConsoleArt::Clear))),
             Console::Psx => Some((self.get(ConsoleArt::PsxBand), self.get(ConsoleArt::Clear))),
         }
@@ -601,7 +604,12 @@ impl ConsoleChrome<'_> {
                 h: MOUTH_H + rise,
                 tex: f.get(ConsoleArt::PsxBase),
                 alpha: 1.0,
-                uv: [0.0, (tall - MOUTH_H - rise) / tall, 1.0, (MOUTH_H + rise) / tall],
+                uv: [
+                    0.0,
+                    (tall - MOUTH_H - rise) / tall,
+                    1.0,
+                    (MOUTH_H + rise) / tall,
+                ],
             });
         }
         let angle = pose.lid * PSX_LID_OPEN_DEG;
@@ -650,8 +658,8 @@ impl ConsoleChrome<'_> {
             lerp(flown[0], hub[0], pose.lower),
             lerp(flown[1], hub[1], pose.lower) + 3.0 * pose.press,
         ];
-        let size = lerp(size_hover, disc * PSX_DISC_SEATED, pose.lower)
-            * (1.0 - 0.012 * pose.press);
+        let size =
+            lerp(size_hover, disc * PSX_DISC_SEATED, pose.lower) * (1.0 - 0.012 * pose.press);
         let squash = lerp(1.0, 0.5, tilt);
         if fly > 0.5 {
             let k = 1.0 - 0.3 * ease(1.0 - pose.lower);
@@ -746,12 +754,15 @@ fn strips(
         let k = pn / (pf + pn);
         [lerp(a[0], b[0], k), lerp(a[1], b[1], k)]
     };
-    let hidden = 0.92 * reveal;
+    let hidden = 0.8 * reveal;
     for i in 0..NES_STRIPS {
-        let (v0, v1) = (i as f32 / NES_STRIPS as f32, (i + 1) as f32 / NES_STRIPS as f32);
+        let (v0, v1) = (
+            i as f32 / NES_STRIPS as f32,
+            (i + 1) as f32 / NES_STRIPS as f32,
+        );
         let mid = (v0 + v1) / 2.0;
-        let seen = smooth((mid - hidden) / 0.25);
-        let depth = 1.0 - flat * 0.65 * (1.0 - mid);
+        let seen = smooth((mid - hidden) / 0.12);
+        let depth = 1.0 - flat * 0.3 * (1.0 - mid);
         let a = alpha * seen * depth;
         if a < 0.01 {
             continue;

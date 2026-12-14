@@ -102,5 +102,5 @@ pub fn cue_between(cues: &[SeatCue], was: f32, now: f32, rate: f32) -> Option<Sf
             was < at && now >= at
         })
         .map(|c| c.sfx)
-        .last()
+        .next_back()
 }

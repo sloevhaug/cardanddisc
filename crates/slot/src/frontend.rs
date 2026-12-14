@@ -934,7 +934,11 @@ impl Frontend {
             return;
         }
         self.session.app_mut().set_slot_faces(slot[0], slot[1]);
-        if let Some(consoles) = self.look.as_ref().map(|look| look.consoles[usize::from(light)]) {
+        if let Some(consoles) = self
+            .look
+            .as_ref()
+            .map(|look| look.consoles[usize::from(light)])
+        {
             self.session.app_mut().set_console_faces(consoles);
         }
         if let Some(ds) = self.look.as_ref().and_then(|look| look.ds_slot) {

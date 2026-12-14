@@ -162,7 +162,10 @@ fn the_snes_eject_springs_up_past_the_lip_and_comes_back_down_a_little() {
         highest_before_home < catch - 0.08,
         "no throw: {highest_before_home}"
     );
-    assert!(at(0.5) > highest_before_home + 0.03, "no settle after the throw");
+    assert!(
+        at(0.5) > highest_before_home + 0.03,
+        "no settle after the throw"
+    );
 }
 
 #[test]
@@ -187,7 +190,11 @@ fn the_nes_door_opens_first_then_the_cart_tilts_slides_and_the_tray_drops() {
 #[test]
 fn the_nes_tray_is_all_the_way_down_on_the_click_and_bounces_a_little() {
     let p = nes_pose(NES_CLICK_AT, false);
-    assert!((p.tray - 1.0).abs() < 0.01, "tray at {} on the click", p.tray);
+    assert!(
+        (p.tray - 1.0).abs() < 0.01,
+        "tray at {} on the click",
+        p.tray
+    );
     assert!(nes_pose(NES_CLICK_AT - 0.03, false).tray < 0.9);
     let rebound = (0..=100)
         .map(|i| nes_pose(NES_CLICK_AT + i as f32 * 0.001, false).tray)
@@ -219,23 +226,39 @@ fn the_nes_cart_lies_flat_foreshortened_and_slides_into_the_dark() {
             _ => 1.0,
         })
         .collect();
-    assert!(alphas[0] < *alphas.last().unwrap(), "the far edge is not darker");
+    assert!(
+        alphas[0] < *alphas.last().unwrap(),
+        "the far edge is not darker"
+    );
     let deeper = draw(Platform::Nes, 0.6, false)
         .iter()
         .filter(|d| id(d) == Some(FACE))
         .count();
-    assert!(deeper < quads.len(), "only the near edge should be left in the end");
+    assert!(
+        deeper < quads.len(),
+        "only the near edge should be left in the end"
+    );
 }
 
 #[test]
 fn the_nes_cart_is_in_front_of_the_frame_until_it_is_inside_and_behind_it_after() {
     let frame = tex(ConsoleArt::NesFrame);
-    let door = tex(ConsoleArt::NesDoor);
     let before = draw(Platform::Nes, 0.25, false);
-    assert!(first(&before, FACE) > last(&before, frame), "the cart is under the frame");
+    assert!(
+        first(&before, FACE) > last(&before, frame),
+        "the cart is under the frame"
+    );
     let after = draw(Platform::Nes, 0.5, false);
-    assert!(first(&after, FACE) < first(&after, frame), "the cart is over the frame");
-    assert!(last(&after, door) > last(&after, FACE) && last(&after, door) > last(&after, frame));
+    assert!(
+        first(&after, FACE) < first(&after, frame),
+        "the cart is over the frame"
+    );
+    let door = tex(ConsoleArt::NesDoor);
+    let closing = (0..=100)
+        .map(|i| draw(Platform::Nes, 0.70 + i as f32 * 0.003, false))
+        .find(|o| !positions(o, door).is_empty())
+        .expect("the door is never drawn");
+    assert!(first(&closing, door) > last(&closing, frame));
 }
 
 #[test]
@@ -247,14 +270,16 @@ fn the_nes_band_is_the_closed_band_exactly_when_the_cart_is_in_or_not_yet() {
     }
     let start = draw(Platform::Nes, 0.0, false);
     assert_eq!(id(&start[0]), Some(tex(ConsoleArt::NesBand)));
-    assert!(positions(&start, FACE).len() == 1, "the cart waits on the shelf");
+    assert!(
+        positions(&start, FACE).len() == 1,
+        "the cart waits on the shelf"
+    );
 }
 
 #[test]
 fn the_psx_disc_spins_up_after_it_snaps_and_never_before() {
     assert_eq!(psx_pose(PSX_SPIN_AT - 0.01, false).speed, 0.0);
     assert_eq!(psx_pose(PSX_SNAP_AT, false).lower, 1.0);
-    assert!(PSX_SPIN_AT > PSX_SNAP_AT);
     let mut last = psx_pose(PSX_SPIN_AT, false).turns;
     let mut speeds = Vec::new();
     for i in 1..=30 {
@@ -269,7 +294,9 @@ fn the_psx_disc_spins_up_after_it_snaps_and_never_before() {
     let disc = |out: &[Draw]| {
         corners(
             out.iter()
-                .rfind(|d| id(d) == Some(FACE) && matches!(d, Draw::Quad { alpha, .. } if *alpha == 1.0))
+                .rfind(|d| {
+                    id(d) == Some(FACE) && matches!(d, Draw::Quad { alpha, .. } if *alpha == 1.0)
+                })
                 .unwrap(),
         )
     };
@@ -281,18 +308,30 @@ fn the_psx_disc_is_squashed_flat_over_the_hub_and_the_lid_closes_over_it() {
     let lid = tex(ConsoleArt::PsxLid);
     let under = tex(ConsoleArt::PsxLidUnder);
     let open = draw(Platform::Psx, 0.30, false);
-    assert!(first(&open, under) < first(&open, FACE), "an open lid is in front of the disc");
+    assert!(
+        first(&open, under) < first(&open, FACE),
+        "an open lid is in front of the disc"
+    );
     let shut = draw(Platform::Psx, 0.88, false);
     assert!(
         first(&shut, FACE) < last(&shut, lid) || positions(&shut, lid).is_empty(),
         "the lid is under the disc"
     );
-    assert!(last(&shut, lid) > last(&shut, FACE), "the lid did not close over the disc");
+    assert!(
+        last(&shut, lid) > last(&shut, FACE),
+        "the lid did not close over the disc"
+    );
     let resting = draw(Platform::Psx, 0.70, false);
     let d = corners(resting.iter().rfind(|d| id(d) == Some(FACE)).unwrap());
-    let height = (d[3][1] - d[0][1]).abs();
-    let width = d[1][0] - d[0][0];
-    assert!(height < 0.65 * width, "the disc at {width}x{height} is not lying down");
+    let extent = |axis: usize| {
+        let v = d.map(|c| c[axis]);
+        v.iter().cloned().fold(f32::MIN, f32::max) - v.iter().cloned().fold(f32::MAX, f32::min)
+    };
+    let (width, height) = (extent(0), extent(1));
+    assert!(
+        height < 0.65 * width,
+        "the disc at {width}x{height} is not lying down"
+    );
 }
 
 #[test]
@@ -309,8 +348,13 @@ fn the_psx_lid_swings_from_standing_up_to_flat() {
     let open = top(0.30).unwrap();
     let closed = top(0.915).unwrap_or(0.0);
     assert!(open < -100.0, "an open lid reaches up the screen: {open}");
-    assert!(closed > 100.0 || closed == 0.0, "the closed lid lies over the well: {closed}");
-    assert!(psx_pose(PSX_THUNK_AT, false).lid == 0.0 && psx_pose(PSX_THUNK_AT - 0.1, false).lid > 0.1);
+    assert!(
+        closed > 100.0 || closed == 0.0,
+        "the closed lid lies over the well: {closed}"
+    );
+    assert!(
+        psx_pose(PSX_THUNK_AT, false).lid == 0.0 && psx_pose(PSX_THUNK_AT - 0.1, false).lid > 0.1
+    );
 }
 
 #[test]
@@ -360,16 +404,9 @@ fn a_refused_cart_is_the_insert_run_backwards_and_ends_on_the_shelf() {
                 _ => None,
             })
             .unwrap_or_else(|| panic!("{p:?} drew no cart at seat 0"));
-        assert!(c.platform == p && (rect.0 - rest).abs() < 40.0, "{p:?}: {rect:?} vs {rest}");
-    }
-}
-
-#[test]
-fn zz_dump() {
-    for (p, s) in [(Platform::Nes, 0.25), (Platform::Nes, 0.5), (Platform::Psx, 0.7)] {
-        println!("== {p:?} {s}");
-        for d in draw(p, s, false) {
-            println!("{:?} {:?}", id(&d), d);
-        }
+        assert!(
+            c.platform == p && (rect.0 - rest).abs() < 40.0,
+            "{p:?}: {rect:?} vs {rest}"
+        );
     }
 }

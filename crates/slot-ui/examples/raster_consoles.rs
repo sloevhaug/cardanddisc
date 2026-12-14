@@ -42,9 +42,18 @@ fn main() {
     let svgs = root.join("assets");
     let out = root.join("../../assets");
     let preview = std::env::args().nth(1).map(PathBuf::from);
-    let art = ART.iter().map(|&(n, s, w, h)| (n.to_string(), s.to_string(), w, h));
+    let art = ART
+        .iter()
+        .map(|&(n, s, w, h)| (n.to_string(), s.to_string(), w, h));
     let consoles = CONSOLES.iter().flat_map(|&(n, w, h)| {
-        ["dark", "light"].map(|t| (format!("console_{n}_{t}"), format!("console_{n}_{t}.svg"), w, h))
+        ["dark", "light"].map(|t| {
+            (
+                format!("console_{n}_{t}"),
+                format!("console_{n}_{t}.svg"),
+                w,
+                h,
+            )
+        })
     });
     for (name, svg, w, h) in art.chain(consoles) {
         let text = std::fs::read_to_string(svgs.join(svg)).unwrap();

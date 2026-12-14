@@ -522,7 +522,13 @@ pub enum ConsoleArt {
 
 macro_rules! console_png {
     ($name:literal, $theme:literal) => {
-        include_bytes!(concat!("../../../assets/console_", $name, "_", $theme, ".png"))
+        include_bytes!(concat!(
+            "../../../assets/console_",
+            $name,
+            "_",
+            $theme,
+            ".png"
+        ))
     };
 }
 
@@ -592,7 +598,8 @@ impl ConsoleArt {
     pub fn pixels(self, light: bool) -> &'static [u8] {
         static CELLS: [OnceLock<Vec<u8>>; 2 * ConsoleArt::ALL.len()] =
             [const { OnceLock::new() }; 2 * ConsoleArt::ALL.len()];
-        let at = ConsoleArt::ALL.iter().position(|a| *a == self).unwrap_or(0) * 2 + usize::from(light);
+        let at =
+            ConsoleArt::ALL.iter().position(|a| *a == self).unwrap_or(0) * 2 + usize::from(light);
         let (w, h) = self.size();
         match self.pngs() {
             Some(pngs) => load(pngs[usize::from(light)], w, h, &CELLS[at]),
