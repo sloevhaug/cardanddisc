@@ -319,7 +319,7 @@ fn a_ds_cart_springs_out_of_the_top_slot_and_lands_on_the_shelf() {
     );
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 mod rendered {
     use std::collections::VecDeque;
     use std::time::{Duration, Instant};
@@ -1073,7 +1073,7 @@ fn both_screens_power_off_together_when_a_ds_card_ejects() {
     assert!(powering > 0 && dark_hold > 0, "{powering} {dark_hold}");
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 mod menu_step {
     use super::rendered::{dimmed, Rig};
     use slot::app::BottomSource;

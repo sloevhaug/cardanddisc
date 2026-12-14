@@ -13,7 +13,7 @@ fn other_panels_are_not() {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn the_message_is_drawn_on_a_4_by_3_panel() {
     let Ok(surface) = slot_gfx::HeadlessSurface::new() else {

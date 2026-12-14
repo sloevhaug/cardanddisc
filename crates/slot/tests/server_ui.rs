@@ -604,7 +604,7 @@ fn hush_silences_a_clip_longer_than_the_ring() {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 mod screen {
     use super::*;
     use common::clocked;
