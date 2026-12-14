@@ -1,11 +1,10 @@
 use slot_gfx::{Canvas, Draw, TexId};
 use slot_store::{Cart, Platform};
 
-use crate::bitmaps::{
-    ConsoleArt, NES_DOOR_H, NES_DOOR_W, NES_TALL_H, PSX_LID_W, PSX_SHADOW_H, PSX_SHADOW_W,
-    PSX_TALL_H, SLOT_W,
-};
-use crate::cart::{cart_box, label_colour, label_text, seated_box, DISC_SIZE};
+use crate::bitmaps::{ConsoleArt, SLOT_W};
+use crate::cart::{cart_box, label_colour, label_text};
+use crate::console_art::{nes, psx, snes};
+use crate::console_cam::{Point3, Sprite};
 use crate::icon::icon_box;
 use crate::shelf::foot_y;
 use crate::slot_chrome::{band_y, ease, strip, ALERT_PX, MOUTH_H};
@@ -51,10 +50,7 @@ impl ConsoleFaces {
     pub fn band(&self, console: Console) -> Option<(TexId, TexId)> {
         match console {
             Console::Handheld => None,
-            Console::Snes => Some((
-                self.get(ConsoleArt::SnesBack),
-                self.get(ConsoleArt::SnesFront),
-            )),
+            Console::Snes => Some((self.get(ConsoleArt::SnesBand), self.get(ConsoleArt::Clear))),
             Console::Nes => Some((self.get(ConsoleArt::NesBand), self.get(ConsoleArt::Clear))),
             Console::Psx => Some((self.get(ConsoleArt::PsxBand), self.get(ConsoleArt::Clear))),
         }
@@ -63,7 +59,7 @@ impl ConsoleFaces {
     pub fn plugged(&self, console: Console) -> Option<TexId> {
         match console {
             Console::Handheld => None,
-            Console::Snes => Some(self.get(ConsoleArt::SnesPlugged)),
+            Console::Snes => Some(self.get(ConsoleArt::SnesBand)),
             Console::Nes => Some(self.get(ConsoleArt::NesBand)),
             Console::Psx => Some(self.get(ConsoleArt::PsxBand)),
         }
@@ -96,18 +92,14 @@ fn smooth(u: f32) -> f32 {
 pub fn recede(console: Console, seat: f32, eject: bool) -> f32 {
     let seat = seat.clamp(0.0, 1.0);
     match (console, eject) {
-        (Console::Handheld | Console::Snes, _) => seat,
-        (Console::Nes | Console::Psx, false) => ease(span(seat, 0.0, 0.3)),
-        (Console::Nes | Console::Psx, true) => 1.0 - ease(span(1.0 - seat, 0.45, 0.85)),
+        (Console::Handheld, _) => seat,
+        (Console::Snes | Console::Nes | Console::Psx, false) => ease(span(seat, 0.0, 0.3)),
+        (Console::Snes | Console::Nes | Console::Psx, true) => {
+            1.0 - ease(span(1.0 - seat, 0.45, 0.85))
+        }
     }
 }
 
-const SNES_SLOT_X: f32 = 222.0;
-const SNES_FLAP_Y: f32 = 7.0;
-const SNES_FLAP_W: f32 = 138.0;
-const SNES_FLAP_H: f32 = 14.0;
-const SNES_FLAP_SAG: f32 = 10.0;
-const SNES_FLAP_FOLD: f32 = 0.5;
 const SNES_CATCH_IN: f32 = 0.44;
 const SNES_CATCH_OUT: f32 = 0.60;
 const SNES_RESIST: f32 = 0.06;
@@ -145,20 +137,6 @@ pub fn snes_eject_travel(seat: f32, catch: f32) -> f32 {
         lerp(settled, 0.0, ease(span(e, 0.5, 1.0)))
     }
 }
-
-const NES_RISE: f32 = (NES_TALL_H - MOUTH_H as u32) as f32;
-const NES_DOOR_X: f32 = 200.0;
-const NES_DOOR_Y: f32 = 22.0;
-const NES_TRAY_X: f32 = 214.0;
-const NES_TRAY_W: f32 = 292.0;
-const NES_TRAY_Y: f32 = 108.0;
-const NES_TRAY_H: f32 = 13.0;
-const NES_TRAY_DROP: f32 = 12.0;
-const NES_FLAT_DEPTH: f32 = 62.0;
-const NES_FLAT_W: f32 = 240.0;
-const NES_STRIPS: usize = 14;
-const NES_FAR_SHADE: f32 = 0.45;
-const NES_DOOR_OPEN_DEG: f32 = 84.0;
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct NesPose {
@@ -209,20 +187,6 @@ pub fn nes_pose(seat: f32, eject: bool) -> NesPose {
         tray,
     }
 }
-
-const PSX_RISE: f32 = (PSX_TALL_H - MOUTH_H as u32) as f32;
-const PSX_HUB_Y: f32 = -50.0;
-const PSX_HOVER: f32 = 78.0;
-const PSX_LID_X: f32 = 182.0;
-const PSX_LID_BACK: f32 = -142.0;
-const PSX_LID_OPEN_DEG: f32 = 78.0;
-const PSX_VIEW_DEG: f32 = 30.0;
-const PSX_LID_DEPTH: f32 = 360.0;
-const PSX_DISC_HOVER: f32 = 0.97;
-const PSX_DISC_SEATED: f32 = 0.90;
-const PSX_SPIN_TURNS: f32 = 8.1;
-const PSX_SPIN_RAMP: f32 = 0.2;
-const PSX_EJECT_TURNS: f32 = 6.0;
 
 pub const PSX_SNAP_AT: f32 = 0.50;
 pub const PSX_SPIN_AT: f32 = 0.54;
@@ -289,6 +253,85 @@ pub fn psx_pose(seat: f32, eject: bool) -> PsxPose {
     }
 }
 
+const SNES_CATCH: f32 = 0.6;
+const SNES_SEAT_DEPTH: f32 = 50.0;
+const SNES_ZOOM_BEGIN: f32 = 0.3;
+
+fn snes_rise(seat: f32, eject: bool) -> f32 {
+    if eject {
+        let e = 1.0 - seat;
+        return ease_out(span(e, 0.0, 0.2)) * (1.0 - ease(span(e, 0.8, 1.0)));
+    }
+    ease_out(span(seat, 0.0, SNES_ZOOM_BEGIN)) * (1.0 - ease(span(seat, 0.88, 1.0)))
+}
+
+const NES_CART_DEPTH: f32 = 120.0;
+const NES_CART_FAR: f32 = -126.0;
+const NES_CART_IN: f32 = -10.0;
+const NES_DOOR_BEHIND_DEG: f32 = 50.0;
+const NES_STRIPS: usize = 10;
+
+const PSX_DISC_R: f32 = 60.0;
+const PSX_HOVER: Point3 = [-34.0, 26.0, 64.0];
+const PSX_LID_BEHIND: f32 = 78.0;
+const PSX_SPIN_TURNS: f32 = 8.1;
+const PSX_SPIN_RAMP: f32 = 0.2;
+const PSX_EJECT_TURNS: f32 = 6.0;
+const PSX_STRIPS: usize = 10;
+
+fn to_rise(top: f32, rise: f32) -> f32 {
+    (OUT_H_F - MOUTH_H - top) * (1.0 - rise.clamp(0.0, 1.0))
+}
+
+const OUT_H_F: f32 = slot_gfx::OUT_H as f32;
+
+#[derive(Copy, Clone, Debug)]
+struct Stage {
+    x: f32,
+    y: f32,
+}
+
+impl Stage {
+    fn at(&self, p: [f32; 2]) -> [f32; 2] {
+        [p[0] + self.x, p[1] + self.y]
+    }
+
+    fn corners(&self, c: [[f32; 2]; 4]) -> [[f32; 2]; 4] {
+        c.map(|p| self.at(p))
+    }
+}
+
+#[derive(Clone)]
+enum Shape {
+    Quad([[f32; 2]; 4], [f32; 4]),
+}
+
+fn mix2(a: [f32; 2], b: [f32; 2], k: f32) -> [f32; 2] {
+    [lerp(a[0], b[0], k), lerp(a[1], b[1], k)]
+}
+
+fn mix_quad(a: [[f32; 2]; 4], b: [[f32; 2]; 4], k: f32) -> [[f32; 2]; 4] {
+    [0, 1, 2, 3].map(|i| mix2(a[i], b[i], k))
+}
+
+fn slices_of(c: [[f32; 2]; 4], strips: usize) -> Vec<([[f32; 2]; 4], [f32; 4])> {
+    let at = |s: f32, t: f32| {
+        let l = mix2(c[0], c[3], t);
+        let r = mix2(c[1], c[2], t);
+        mix2(l, r, s)
+    };
+    (0..strips)
+        .map(|i| {
+            let a = i as f32 / strips as f32;
+            let b = (i + 1) as f32 / strips as f32;
+            (
+                [at(0.0, a), at(1.0, a), at(1.0, b), at(0.0, b)],
+                [0.0, a, 1.0, b - a],
+            )
+        })
+        .collect()
+}
+
 pub struct ConsoleChrome<'a> {
     pub cart: &'a Cart,
     pub face: Option<TexId>,
@@ -304,18 +347,6 @@ pub struct ConsoleChrome<'a> {
     pub over: bool,
     pub faces: &'a ConsoleFaces,
     pub canvas: Canvas,
-}
-
-#[derive(Copy, Clone)]
-enum Shape {
-    Flat([f32; 4]),
-    Strips {
-        far: [[f32; 2]; 2],
-        near: [[f32; 2]; 2],
-        reveal: f32,
-        flat: f32,
-    },
-    Quad([[f32; 2]; 4]),
 }
 
 impl ConsoleChrome<'_> {
@@ -353,6 +384,13 @@ impl ConsoleChrome<'_> {
         self.canvas.centred(SLOT_W as f32)
     }
 
+    fn stage(&self, top: f32, rise: f32) -> Stage {
+        Stage {
+            x: self.x0(),
+            y: band_y(self.canvas) - (OUT_H_F - MOUTH_H) + to_rise(top, rise),
+        }
+    }
+
     fn start(&self) -> ([f32; 2], f32, f32, f32) {
         let (cw, ch) = cart_box(self.cart.platform);
         let (cw, ch) = (cw as f32, ch as f32);
@@ -362,16 +400,53 @@ impl ConsoleChrome<'_> {
         ([self.rest + w / 2.0, foot - h / 2.0], w, h, foot)
     }
 
+    fn shelf_corners(&self) -> [[f32; 2]; 4] {
+        let (centre, w, h, _) = self.start();
+        let (l, r, t, b) = (
+            centre[0] - w / 2.0,
+            centre[0] + w / 2.0,
+            centre[1] - h / 2.0,
+            centre[1] + h / 2.0,
+        );
+        [[l, t], [r, t], [r, b], [l, b]]
+    }
+
+    fn sprite(
+        &self,
+        st: Stage,
+        s: &Sprite,
+        art: (ConsoleArt, (u32, u32)),
+        alpha: f32,
+        out: &mut Vec<Draw>,
+    ) {
+        let (tex, (aw, ah)) = (self.faces.get(art.0), art.1);
+        let (x, y) = (st.x + s.x, st.y + s.y);
+        let bottom = band_y(self.canvas) + MOUTH_H;
+        let h = s.h.min(bottom - y);
+        if h <= 0.0 || alpha <= 0.0 {
+            return;
+        }
+        out.push(Draw::Part {
+            x,
+            y,
+            w: s.w,
+            h,
+            tex,
+            alpha,
+            uv: [0.0, s.at / ah as f32, s.w / aw as f32, h / ah as f32],
+        });
+    }
+
     fn layers(&self, shape: Shape, alpha: f32, out: &mut Vec<Draw>) {
         let faces = self.behind.into_iter().flatten().chain(self.face);
         let mut any = false;
         for tex in faces {
             any = true;
-            push_shape(shape, tex, alpha, out);
+            push_shape(&shape, tex, alpha, out);
         }
         if !any {
             let c = label_colour(&label_text(self.cart));
-            let bounds = shape_bounds(shape);
+            let bounds = shape_bounds(&shape);
             out.push(Draw::Rect {
                 x: bounds[0],
                 y: bounds[1],
@@ -391,7 +466,7 @@ impl ConsoleChrome<'_> {
         let Some((tex, alpha)) = self.alert else {
             return;
         };
-        let [x, y, w, h] = shape_bounds(shape);
+        let [x, y, w, h] = shape_bounds(&shape);
         let (iw, ih) = icon_box(ALERT_PX);
         let (iw, ih) = (iw as f32, ih as f32);
         out.push(Draw::Tex {
@@ -404,395 +479,251 @@ impl ConsoleChrome<'_> {
         });
     }
 
-    fn snes(&self, slot_alpha: f32, chrome: f32, held: bool, out: &mut Vec<Draw>) {
-        let canvas = self.canvas;
-        let seat = self.seat.clamp(0.0, 1.0);
-        let f = self.faces;
-        let (ax, band) = (self.x0(), band_y(canvas));
-        strip(canvas, f.get(ConsoleArt::SnesBackOpen), slot_alpha, out);
-
-        let (centre, w0, h0, foot0) = self.start();
-        let (sw, sh) = seated_box(self.cart.platform);
-        let (sw, sh) = (sw as f32, sh as f32);
-        let seated_foot = band + 2.0 + sh;
-        let catch = (band - foot0) / (seated_foot - foot0);
-        let travel = match self.eject {
-            true => snes_eject_travel(seat, catch),
-            false => snes_insert_travel(seat, catch),
-        };
-        let k = (travel / catch).clamp(0.0, 1.0);
-        let (cw, chh) = (lerp(w0, sw, k), lerp(h0, sh, k));
-        let x = centre[0] + (canvas.w / 2.0 - centre[0]) * k - cw / 2.0;
-        let y = foot0 + (seated_foot - foot0) * travel - chh;
-
-        let push = smooth((y + chh - (band - 6.0)) / 22.0);
-        self.flaps(ax, band, push, slot_alpha, out);
-
-        let cart_alpha = if seat >= 1.0 && !held { chrome } else { 1.0 };
-        let shape = Shape::Flat([x, y, cw, chh]);
-        self.layers(shape, cart_alpha, out);
-        self.alert_on(shape, out);
-        let front = if self.over { chrome } else { slot_alpha };
-        strip(canvas, f.get(ConsoleArt::SnesFront), front, out);
+    fn strips(&self, parts: Vec<([[f32; 2]; 4], [f32; 4])>, alpha: f32, out: &mut Vec<Draw>) {
+        for (corners, uv) in parts {
+            self.layers(Shape::Quad(corners, uv), alpha, out);
+        }
     }
 
-    fn flaps(&self, ax: f32, band: f32, push: f32, alpha: f32, out: &mut Vec<Draw>) {
-        let tex = self.faces.get(ConsoleArt::SnesFlaps);
-        let (x, y) = (ax + SNES_SLOT_X, band + SNES_FLAP_Y);
-        let sag = push * SNES_FLAP_SAG;
-        let half = (SNES_FLAP_W - 1.0) * (1.0 - SNES_FLAP_FOLD * push);
-        let seam = 276.0;
-        out.push(Draw::Quad {
-            corners: [
-                [x, y],
-                [x + half, y + sag],
-                [x + half, y + sag + SNES_FLAP_H],
-                [x, y + SNES_FLAP_H],
-            ],
-            tex,
-            uv: [0.0, 0.0, 137.0 / seam, 1.0],
-            alpha,
-        });
-        let r = x + seam;
-        out.push(Draw::Quad {
-            corners: [
-                [r - half, y + sag],
-                [r, y],
-                [r, y + SNES_FLAP_H],
-                [r - half, y + sag + SNES_FLAP_H],
-            ],
-            tex,
-            uv: [139.0 / seam, 0.0, 137.0 / seam, 1.0],
-            alpha,
-        });
+    fn snes(&self, slot_alpha: f32, chrome: f32, held: bool, out: &mut Vec<Draw>) {
+        let seat = self.seat.clamp(0.0, 1.0);
+        let f = self.faces;
+        strip(self.canvas, f.get(ConsoleArt::SnesBand), slot_alpha, out);
+
+        let rise = snes_rise(seat, self.eject);
+        let st = self.stage(snes::TOP, rise);
+        let body = (ConsoleArt::SnesBody, snes::BODY_SIZE);
+        if rise > 0.0 {
+            self.sprite(st, &snes::BODY, body, slot_alpha, out);
+        }
+        let seat_z = snes::DECK_Z - SNES_SEAT_DEPTH;
+        let hi_z = seat_z + SNES_SEAT_DEPTH / (1.0 - SNES_CATCH);
+        let travel = match self.eject {
+            true => snes_eject_travel(seat, SNES_CATCH),
+            false => snes_insert_travel(seat, SNES_CATCH),
+        };
+        let open = smooth(span(travel, SNES_CATCH - 0.03, SNES_CATCH + 0.12));
+        let frame = (open * (snes::FLAP_FRAMES - 1) as f32).round() as usize;
+        let flaps = (ConsoleArt::SnesFlaps, snes::FLAPS_SIZE);
+        self.sprite(st, &snes::FLAPS[frame], flaps, slot_alpha, out);
+
+        let (w, h) = (snes::CART_W, snes::CART_W * 245.0 / 360.0);
+        let z = lerp(hi_z, seat_z, travel);
+        let y = snes::SLOT_Y - snes::CART_T / 2.0;
+        let k = smooth(travel / SNES_CATCH);
+        let cam = &snes::CAMERA;
+        let hold = [-w / 2.0, y, z + h];
+        let corners = match k >= 1.0 {
+            true => st.corners(cam.rect(hold, [w, 0.0, 0.0], [0.0, 0.0, -h])),
+            false => mix_quad(
+                self.shelf_corners(),
+                st.corners(cam.rect(hold, [w, 0.0, 0.0], [0.0, 0.0, -h])),
+                k,
+            ),
+        };
+        let cart_alpha = if seat >= 1.0 && !held { chrome } else { 1.0 };
+        let shape = Shape::Quad(corners, [0.0, 0.0, 1.0, 1.0]);
+        self.layers(shape.clone(), cart_alpha, out);
+        self.alert_on(shape, out);
+        let front = if self.over { chrome } else { slot_alpha };
+        let overlay = (ConsoleArt::SnesFront, snes::FRONT_SIZE);
+        self.sprite(st, &snes::FRONT, overlay, front, out);
     }
 
     fn nes(&self, alpha: f32, out: &mut Vec<Draw>) {
-        let canvas = self.canvas;
         let f = self.faces;
         let pose = nes_pose(self.seat, self.eject);
-        let shut = pose.rise <= 0.0 && pose.door <= 0.0;
-        let settled = self.seat >= 1.0;
-        if settled {
-            strip(canvas, f.get(ConsoleArt::NesBand), alpha, out);
+        strip(self.canvas, f.get(ConsoleArt::NesBand), alpha, out);
+        if self.seat >= 1.0 {
             return;
         }
-        let (ax, band) = (self.x0(), band_y(canvas));
-        let top = band - NES_RISE * pose.rise;
-        let rect = |tex, y, h| Draw::Tex {
-            x: ax,
-            y,
-            w: SLOT_W as f32,
-            h,
-            tex,
-            alpha: 1.0,
+        let st = self.stage(nes::TOP, pose.rise);
+        let hero = pose.rise > 0.0 || pose.door > 0.0;
+        let cam = &nes::CAMERA;
+        let tray_drop = nes::TRAY_DROP * pose.tray;
+        let top_z = nes::TRAY_Z + 17.0 - tray_drop;
+        let y_far = lerp(NES_CART_FAR, NES_CART_IN, pose.slide) + NES_CART_DEPTH;
+        let width = 133.0;
+        let origin = [-width / 2.0, y_far, top_z];
+        let (across, down) = ([width, 0.0, 0.0], [0.0, -NES_CART_DEPTH, 0.0]);
+        let flat = |t0: f32, t1: f32| cam.slices(origin, across, down, [t0, t1], NES_STRIPS);
+        let door_angle = pose.door * nes::DOOR_DEG;
+        let door_idx = (pose.door * (nes::DOOR_FRAMES - 1) as f32).round() as usize;
+        let door = |out: &mut Vec<Draw>| {
+            let art = (ConsoleArt::NesDoor, nes::DOOR_SIZE);
+            self.sprite(st, &nes::DOOR[door_idx], art, 1.0, out);
         };
-        let door = |out: &mut Vec<Draw>| self.nes_door(ax, top, pose.door, out);
-        let (centre, w0, h0, foot0) = self.start();
-        let upright = (centre, w0, h0, foot0);
-        if shut {
-            strip(canvas, f.get(ConsoleArt::NesBand), alpha, out);
-            self.nes_cart(top, pose, upright, out);
-            return;
+        if hero {
+            self.sprite(
+                st,
+                &nes::BODY,
+                (ConsoleArt::NesBody, nes::BODY_SIZE),
+                1.0,
+                out,
+            );
+            let at = (pose.tray.clamp(0.0, 1.0) * nes::TRAY.len() as f32).round() as usize;
+            if at > 0 {
+                let art = (ConsoleArt::NesTray, nes::TRAY_SIZE);
+                self.sprite(st, &nes::TRAY[at - 1], art, 1.0, out);
+            }
         }
-        out.push(rect(f.get(ConsoleArt::NesBase), top, NES_TALL_H as f32));
-        let tray_y = top + NES_TRAY_Y + NES_TRAY_DROP * pose.tray;
-        self.nes_tray(ax, tray_y, out);
-        let front_cart = pose.slide <= 0.0 && pose.tilt < 1.0;
-        if front_cart {
-            out.push(rect(f.get(ConsoleArt::NesFrame), top, NES_TALL_H as f32));
+        let flat_pose = pose.tilt >= 1.0;
+        let inside = (y_far / NES_CART_DEPTH).clamp(0.0, 1.0);
+        if hero && flat_pose && inside > 0.0 {
+            let parts = flat(0.0, inside);
+            self.strips(
+                parts
+                    .into_iter()
+                    .map(|(c, uv)| (st.corners(c), uv))
+                    .collect(),
+                1.0,
+                out,
+            );
+        }
+        if hero {
+            self.sprite(
+                st,
+                &nes::SHELL,
+                (ConsoleArt::NesShell, nes::SHELL_SIZE),
+                1.0,
+                out,
+            );
+        }
+        let open_door = door_angle > NES_DOOR_BEHIND_DEG;
+        if hero && open_door {
             door(out);
-            self.nes_cart(top, pose, upright, out);
-        } else {
-            self.nes_cart(top, pose, upright, out);
-            out.push(rect(f.get(ConsoleArt::NesFrame), top, NES_TALL_H as f32));
+        }
+        if !flat_pose || !hero {
+            let shelf = self.shelf_corners();
+            let target = st.corners(cam.rect(origin, across, down));
+            let corners = mix_quad(shelf, target, pose.tilt);
+            let shape = Shape::Quad(corners, [0.0, 0.0, 1.0, 1.0]);
+            self.strips(slices_of(corners, NES_STRIPS), 1.0, out);
+            self.alert_on(shape, out);
+        } else if inside < 1.0 {
+            let parts = flat(inside, 1.0);
+            self.strips(
+                parts
+                    .into_iter()
+                    .map(|(c, uv)| (st.corners(c), uv))
+                    .collect(),
+                1.0,
+                out,
+            );
+        }
+        if hero && !open_door {
             door(out);
         }
-    }
-
-    fn nes_tray(&self, ax: f32, y: f32, out: &mut Vec<Draw>) {
-        let x = ax + NES_TRAY_X;
-        out.push(Draw::Rect {
-            x,
-            y,
-            w: NES_TRAY_W,
-            h: NES_TRAY_H,
-            colour: [0.24, 0.24, 0.27, 1.0],
-        });
-        out.push(Draw::Rect {
-            x,
-            y,
-            w: NES_TRAY_W,
-            h: 2.5,
-            colour: [0.52, 0.52, 0.56, 1.0],
-        });
-        out.push(Draw::Rect {
-            x: x + 4.0,
-            y: y + NES_TRAY_H - 3.0,
-            w: NES_TRAY_W - 8.0,
-            h: 3.0,
-            colour: [0.11, 0.11, 0.13, 1.0],
-        });
-    }
-
-    fn nes_door(&self, ax: f32, top: f32, open: f32, out: &mut Vec<Draw>) {
-        let hinge = top + NES_DOOR_Y;
-        let deg = (open * NES_DOOR_OPEN_DEG).to_radians();
-        if open >= 1.0 {
-            return;
-        }
-        let (dw, dh) = (NES_DOOR_W as f32, NES_DOOR_H as f32);
-        let x = ax + NES_DOOR_X;
-        let h = dh * deg.cos();
-        let narrow = dw * 0.07 * deg.sin();
-        out.push(Draw::Quad {
-            corners: [
-                [x, hinge],
-                [x + dw, hinge],
-                [x + dw - narrow, hinge + h],
-                [x + narrow, hinge + h],
-            ],
-            tex: self.faces.get(ConsoleArt::NesDoor),
-            uv: [0.0, 0.0, 1.0, 1.0],
-            alpha: 1.0,
-        });
-    }
-
-    fn nes_cart(
-        &self,
-        top: f32,
-        pose: NesPose,
-        upright: ([f32; 2], f32, f32, f32),
-        out: &mut Vec<Draw>,
-    ) {
-        let (centre, w0, h0, foot0) = upright;
-        let t = pose.tilt;
-        let cx = self.canvas.w / 2.0;
-        let sink = NES_TRAY_DROP * pose.tray;
-        let shrink = 1.0 - 0.1 * pose.slide;
-        let near_y = lerp(foot0, top + NES_TRAY_Y - 8.0 * pose.slide + sink, t);
-        let depth = NES_FLAT_DEPTH * (1.0 - 0.25 * pose.slide);
-        let far_y = lerp(foot0 - h0, near_y - depth, t);
-        let near_w = lerp(w0, NES_FLAT_W * shrink, t);
-        let far_w = lerp(w0, NES_FLAT_W * 0.82 * shrink, t);
-        let mid = lerp(centre[0], cx, t);
-        let shape = match t > 0.0 {
-            true => Shape::Strips {
-                far: [[mid - far_w / 2.0, far_y], [mid + far_w / 2.0, far_y]],
-                near: [[mid - near_w / 2.0, near_y], [mid + near_w / 2.0, near_y]],
-                reveal: pose.slide,
-                flat: t,
-            },
-            false => Shape::Flat([centre[0] - w0 / 2.0, foot0 - h0, w0, h0]),
-        };
-        self.layers(shape, 1.0, out);
-        self.alert_on(shape, out);
     }
 
     fn psx(&self, alpha: f32, out: &mut Vec<Draw>) {
-        let canvas = self.canvas;
         let f = self.faces;
         let pose = psx_pose(self.seat, self.eject);
-        let settled = self.seat >= 1.0;
-        let shut = pose.rise <= 0.0 && pose.lid <= 0.0;
-        if settled || shut {
-            strip(canvas, f.get(ConsoleArt::PsxBand), alpha, out);
-        }
-        if settled {
+        strip(self.canvas, f.get(ConsoleArt::PsxBand), alpha, out);
+        if self.seat >= 1.0 {
             return;
         }
-        let (ax, band) = (self.x0(), band_y(canvas));
-        let rise = PSX_RISE * pose.rise;
-        if !shut {
-            let tall = PSX_TALL_H as f32;
-            out.push(Draw::Part {
-                x: ax,
-                y: band - rise,
-                w: SLOT_W as f32,
-                h: MOUTH_H + rise,
-                tex: f.get(ConsoleArt::PsxBase),
-                alpha: 1.0,
-                uv: [
-                    0.0,
-                    (tall - MOUTH_H - rise) / tall,
-                    1.0,
-                    (MOUTH_H + rise) / tall,
-                ],
-            });
-        }
-        let angle = pose.lid * PSX_LID_OPEN_DEG;
-        let behind_disc = angle > PSX_VIEW_DEG;
-        let hinge = band + PSX_LID_BACK + PSX_RISE - rise;
-        if behind_disc && !shut {
-            self.psx_lid(ax, hinge, angle, out);
-        }
-        self.psx_disc(ax, band, pose, out);
-        if !behind_disc && !shut {
-            self.psx_lid(ax, hinge, angle, out);
-        }
-    }
-
-    fn psx_lid(&self, ax: f32, back: f32, angle: f32, out: &mut Vec<Draw>) {
-        let off = PSX_LID_DEPTH * (PSX_VIEW_DEG - angle).to_radians().sin();
-        if off.abs() < 1.0 {
-            return;
-        }
-        let x = ax + PSX_LID_X;
-        let (w, free) = (PSX_LID_W as f32, back + off);
-        let tex = match angle > PSX_VIEW_DEG {
-            true => self.faces.get(ConsoleArt::PsxLidUnder),
-            false => self.faces.get(ConsoleArt::PsxLid),
+        let st = self.stage(psx::TOP, pose.rise);
+        let hero = pose.rise > 0.0 || pose.lid > 0.0;
+        let angle = pose.lid * psx::OPEN_DEG;
+        let behind_disc = angle > PSX_LID_BEHIND;
+        let lid = |out: &mut Vec<Draw>| {
+            let at = (pose.lid * (psx::FRAMES - 1) as f32).round() as usize;
+            let art = (ConsoleArt::PsxLid, psx::LID_SIZE);
+            self.sprite(st, &psx::LID[at], art, 1.0, out);
         };
-        out.push(Draw::Quad {
-            corners: [[x, back], [x + w, back], [x + w, free], [x, free]],
-            tex,
-            uv: [0.0, 0.0, 1.0, 1.0],
-            alpha: 1.0,
-        });
+        if hero {
+            self.sprite(
+                st,
+                &psx::BODY,
+                (ConsoleArt::PsxBody, psx::BODY_SIZE),
+                1.0,
+                out,
+            );
+        }
+        if hero && behind_disc {
+            lid(out);
+        }
+        self.psx_disc(st, pose, out);
+        if hero && !behind_disc {
+            lid(out);
+        }
     }
 
-    fn psx_disc(&self, ax: f32, band: f32, pose: PsxPose, out: &mut Vec<Draw>) {
-        let (centre, w0, _, _) = self.start();
-        let disc = DISC_SIZE as f32;
-        let hub = [ax + 360.0, band + PSX_HUB_Y + PSX_RISE * (1.0 - pose.rise)];
-        let hover = [hub[0], hub[1] - PSX_HOVER];
-        let fly = pose.fly;
-        let tilt = ease(span(fly, 0.2, 1.0));
-        let flown = [
-            lerp(centre[0], hover[0], fly),
-            lerp(centre[1], hover[1], fly),
+    fn psx_disc(&self, st: Stage, pose: PsxPose, out: &mut Vec<Draw>) {
+        let cam = &psx::CAMERA;
+        let hub = [psx::SPINDLE[0], psx::SPINDLE[1], psx::SEAT_Z];
+        let hover = [
+            hub[0] + PSX_HOVER[0],
+            hub[1] + PSX_HOVER[1],
+            hub[2] + PSX_HOVER[2],
         ];
-        let size_hover = lerp(w0, disc * PSX_DISC_HOVER, fly);
-        let pos = [
-            lerp(flown[0], hub[0], pose.lower),
-            lerp(flown[1], hub[1], pose.lower) + 3.0 * pose.press,
-        ];
-        let size =
-            lerp(size_hover, disc * PSX_DISC_SEATED, pose.lower) * (1.0 - 0.012 * pose.press);
-        let squash = lerp(1.0, 0.5, tilt);
-        if fly > 0.5 {
-            let k = 1.0 - 0.3 * ease(1.0 - pose.lower);
-            let (sw, sh) = (PSX_SHADOW_W as f32 * k, PSX_SHADOW_H as f32 * k);
-            out.push(Draw::Tex {
-                x: hub[0] - sw / 2.0,
-                y: hub[1] + 6.0 - sh / 2.0,
-                w: sw,
-                h: sh,
-                tex: self.faces.get(ConsoleArt::PsxShadow),
-                alpha: ease(span(fly, 0.5, 1.0)) * (0.2 + 0.4 * ease(pose.lower)),
-            });
-        }
         let spin = pose.turns * std::f32::consts::TAU;
-        if pose.speed > 0.0 {
-            let ghost = disc_corners(pos, size, squash, spin - 0.55 * pose.speed);
-            self.layers(Shape::Quad(ghost), 0.22 * pose.speed, out);
-        }
-        let corners = disc_corners(pos, size, squash, spin);
-        self.layers(Shape::Quad(corners), 1.0, out);
-        self.alert_on(Shape::Quad(corners), out);
-    }
-}
-
-fn disc_corners(centre: [f32; 2], size: f32, squash: f32, turn: f32) -> [[f32; 2]; 4] {
-    let (sin, cos) = turn.sin_cos();
-    let h = size / 2.0;
-    [[-h, -h], [h, -h], [h, h], [-h, h]].map(|[x, y]| {
-        [
-            centre[0] + x * cos - y * sin,
-            centre[1] + (x * sin + y * cos) * squash,
-        ]
-    })
-}
-
-fn shape_bounds(shape: Shape) -> [f32; 4] {
-    let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
-    let mut grow = |p: [f32; 2]| {
-        for i in 0..2 {
-            lo[i] = lo[i].min(p[i]);
-            hi[i] = hi[i].max(p[i]);
-        }
-    };
-    match shape {
-        Shape::Flat([x, y, w, h]) => {
-            grow([x, y]);
-            grow([x + w, y + h]);
-        }
-        Shape::Strips { far, near, .. } => far.into_iter().chain(near).for_each(&mut grow),
-        Shape::Quad(c) => c.into_iter().for_each(&mut grow),
-    }
-    [lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1]]
-}
-
-fn push_shape(shape: Shape, tex: TexId, alpha: f32, out: &mut Vec<Draw>) {
-    match shape {
-        Shape::Flat([x, y, w, h]) => out.push(Draw::Tex {
-            x,
-            y,
-            w,
-            h,
-            tex,
-            alpha,
-        }),
-        Shape::Quad(corners) => out.push(Draw::Quad {
-            corners,
-            tex,
-            uv: [0.0, 0.0, 1.0, 1.0],
-            alpha,
-        }),
-        Shape::Strips {
-            far,
-            near,
-            reveal,
-            flat,
-        } => strips(far, near, [reveal, flat], tex, alpha, out),
-    }
-}
-
-fn strips(
-    far: [[f32; 2]; 2],
-    near: [[f32; 2]; 2],
-    [reveal, flat]: [f32; 2],
-    tex: TexId,
-    alpha: f32,
-    out: &mut Vec<Draw>,
-) {
-    let (wf, wn) = (far[1][0] - far[0][0], near[1][0] - near[0][0]);
-    let at = |side: usize, v: f32| -> [f32; 2] {
-        let (a, b) = (far[side], near[side]);
-        let (pf, pn) = ((1.0 - v) / wf, v / wn);
-        let k = pn / (pf + pn);
-        [lerp(a[0], b[0], k), lerp(a[1], b[1], k)]
-    };
-    let hidden = 0.92 * reveal - 0.12;
-    let overlap = 0.5 / NES_STRIPS as f32;
-    for i in 0..NES_STRIPS {
-        let (v0, v1) = (
-            i as f32 / NES_STRIPS as f32,
-            (i + 1) as f32 / NES_STRIPS as f32,
-        );
-        let mid = (v0 + v1) / 2.0;
-        let a = alpha * smooth((mid - hidden) / 0.12);
-        if a < 0.01 {
-            continue;
-        }
-        let v1 = (v1 + overlap).min(1.0);
-        out.push(Draw::Quad {
-            corners: [at(0, v0), at(1, v0), at(1, v1), at(0, v1)],
-            tex,
-            uv: [0.0, v0, 1.0, v1 - v0],
-            alpha: a,
-        });
-        let shade = flat * NES_FAR_SHADE * (1.0 - mid) * a;
-        if shade > 0.004 {
-            let (l, r) = (at(0, v0), at(1, v0));
-            let (l2, r2) = (at(0, v1), at(1, v1));
-            out.push(Draw::Rect {
-                x: l[0].max(l2[0]),
-                y: l[1],
-                w: r[0].min(r2[0]) - l[0].max(l2[0]),
-                h: l2[1] - l[1],
-                colour: [0.0, 0.0, 0.0, shade],
+        let disc = |c: Point3, turn: f32| -> [[f32; 2]; 4] {
+            let (sin, cos) = turn.sin_cos();
+            let at = |x: f32, y: f32| {
+                let (x, y) = (x * cos - y * sin, x * sin + y * cos);
+                st.at(cam.project([c[0] + x, c[1] + y, c[2]]))
+            };
+            let r = PSX_DISC_R;
+            [at(-r, r), at(r, r), at(r, -r), at(-r, -r)]
+        };
+        let pos = [
+            lerp(hover[0], hub[0], pose.lower),
+            lerp(hover[1], hub[1], pose.lower),
+            lerp(hover[2], hub[2], pose.lower) - 1.2 * pose.press,
+        ];
+        let quad = |turn: f32| match pose.fly >= 1.0 {
+            true => disc(pos, turn),
+            false => mix_quad(self.shelf_corners(), disc(pos, turn), pose.fly),
+        };
+        if pose.fly > 0.5 {
+            let k = 1.0 - 0.25 * ease(1.0 - pose.lower);
+            let c = disc(
+                [pos[0], pos[1], hub[2] - 5.0 - 40.0 * (1.0 - pose.lower)],
+                0.0,
+            );
+            let mid = [(c[0][0] + c[2][0]) / 2.0, (c[0][1] + c[2][1]) / 2.0];
+            let shrink = |p: [f32; 2]| [mid[0] + (p[0] - mid[0]) * k, mid[1] + (p[1] - mid[1]) * k];
+            out.push(Draw::Quad {
+                corners: c.map(shrink),
+                tex: self.faces.get(ConsoleArt::PsxShadow),
+                uv: [0.0, 0.0, 1.0, 1.0],
+                alpha: ease(span(pose.fly, 0.5, 1.0)) * (0.25 + 0.45 * ease(pose.lower)),
             });
         }
+        if pose.speed > 0.0 {
+            let ghost = quad(spin - 0.55 * pose.speed);
+            self.strips(slices_of(ghost, PSX_STRIPS), 0.22 * pose.speed, out);
+        }
+        let corners = quad(spin);
+        self.strips(slices_of(corners, PSX_STRIPS), 1.0, out);
+        self.alert_on(Shape::Quad(corners, [0.0, 0.0, 1.0, 1.0]), out);
+    }
+}
+
+fn shape_bounds(shape: &Shape) -> [f32; 4] {
+    match shape {
+        Shape::Quad(c, _) => {
+            let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
+            for p in c {
+                for i in 0..2 {
+                    lo[i] = lo[i].min(p[i]);
+                    hi[i] = hi[i].max(p[i]);
+                }
+            }
+            [lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1]]
+        }
+    }
+}
+
+fn push_shape(shape: &Shape, tex: TexId, alpha: f32, out: &mut Vec<Draw>) {
+    match shape {
+        Shape::Quad(corners, uv) => out.push(Draw::Quad {
+            corners: *corners,
+            tex,
+            uv: *uv,
+            alpha,
+        }),
     }
 }
