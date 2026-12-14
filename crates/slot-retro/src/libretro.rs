@@ -1,7 +1,7 @@
 use std::cell::Cell;
 use std::ffi::{c_char, c_int, c_uint, c_void, CString};
 use std::marker::PhantomData;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -13,17 +13,24 @@ use crate::link::Link;
 use crate::rumble::Rumble;
 
 const VIDEO_BYTES: usize = (GBA_W * GBA_H * 4) as usize;
+const HW_FRAME_BUFFER_VALID: usize = usize::MAX;
 
 static LIVE: AtomicBool = AtomicBool::new(false);
 
 #[derive(Copy, Clone, PartialEq, Eq)]
 enum PixelFormat {
+    Rgb1555,
     Xrgb8888,
     Rgb565,
 }
 
 struct Host {
     video: Vec<u8>,
+    width: u32,
+    height: u32,
+    native: bool,
+    aspect: f32,
+    av: AvInfo,
     format: PixelFormat,
     audio: Vec<i16>,
     inputs: [u16; 2],
@@ -38,6 +45,7 @@ struct Host {
     options: std::collections::HashMap<String, std::ffi::CString>,
     options_dirty: bool,
     declared: std::collections::HashMap<String, Vec<String>>,
+    defaults: std::collections::HashMap<String, CString>,
 }
 
 thread_local! {
@@ -73,8 +81,24 @@ unsafe extern "C" fn set_rumble_state(port: c_uint, effect: c_uint, strength: u1
     with_host(|h| h.rumble.set(port, effect, strength)).unwrap_or(false)
 }
 
+unsafe fn write_out<T>(data: *mut c_void, value: T) -> bool {
+    if data.is_null() {
+        return false;
+    }
+    *(data as *mut T) = value;
+    true
+}
+
+fn set_geometry(h: &mut Host, geometry: &GameGeometry) {
+    h.aspect = match geometry.aspect_ratio {
+        a if a > 0.0 => a,
+        _ if geometry.base_height > 0 => geometry.base_width as f32 / geometry.base_height as f32,
+        _ => 0.0,
+    };
+}
+
 unsafe extern "C" fn environment(cmd: c_uint, data: *mut c_void) -> bool {
-    match cmd {
+    match cmd & !ENVIRONMENT_FLAGS {
         GET_CAN_DUPE => {
             if data.is_null() {
                 return false;
@@ -87,6 +111,7 @@ unsafe extern "C" fn environment(cmd: c_uint, data: *mut c_void) -> bool {
                 return false;
             }
             let want = match *(data as *const c_uint) {
+                PIXEL_FORMAT_0RGB1555 => PixelFormat::Rgb1555,
                 PIXEL_FORMAT_XRGB8888 => PixelFormat::Xrgb8888,
                 PIXEL_FORMAT_RGB565 => PixelFormat::Rgb565,
                 _ => return false,
@@ -119,14 +144,20 @@ unsafe extern "C" fn environment(cmd: c_uint, data: *mut c_void) -> bool {
             let Ok(key) = std::ffi::CStr::from_ptr(var.key).to_str() else {
                 return false;
             };
-            with_host(|h| match h.options.get(key) {
-                Some(value) => {
-                    var.value = value.as_ptr();
-                    true
-                }
-                None => {
-                    var.value = ptr::null();
-                    false
+            with_host(|h| {
+                match h
+                    .options
+                    .get(key)
+                    .or_else(|| h.native.then(|| h.defaults.get(key)).flatten())
+                {
+                    Some(value) => {
+                        var.value = value.as_ptr();
+                        true
+                    }
+                    None => {
+                        var.value = ptr::null();
+                        false
+                    }
                 }
             })
             .unwrap_or(false)
@@ -144,7 +175,11 @@ unsafe extern "C" fn environment(cmd: c_uint, data: *mut c_void) -> bool {
         }
         SET_VARIABLES => {
             if data.is_null() {
-                return with_host(|h| h.declared.clear()).is_some();
+                return with_host(|h| {
+                    h.declared.clear();
+                    h.defaults.clear();
+                })
+                .is_some();
             }
             let mut list = std::collections::HashMap::new();
             let mut p = data as *const Variable;
@@ -175,8 +210,53 @@ unsafe extern "C" fn environment(cmd: c_uint, data: *mut c_void) -> bool {
                 list.insert(key.to_string(), values);
                 p = p.add(1);
             }
-            with_host(|h| h.declared = list).is_some()
+            with_host(|h| {
+                h.defaults = list
+                    .iter()
+                    .filter_map(|(k, v)| Some((k.clone(), CString::new(v.first()?.as_str()).ok()?)))
+                    .collect();
+                h.declared = list;
+            })
+            .is_some()
         }
+        SET_GEOMETRY => {
+            if data.is_null() {
+                return false;
+            }
+            with_host(|h| set_geometry(h, &*(data as *const GameGeometry))).is_some()
+        }
+        SET_SYSTEM_AV_INFO => {
+            if data.is_null() {
+                return false;
+            }
+            let av = &*(data as *const SystemAvInfo);
+            with_host(|h| {
+                h.av = AvInfo {
+                    fps: av.timing.fps,
+                    sample_rate: av.timing.sample_rate,
+                };
+                set_geometry(h, &av.geometry);
+            })
+            .is_some()
+        }
+        GET_INPUT_BITMASKS => true,
+        GET_LANGUAGE => write_out(data, 0 as c_uint),
+        GET_AUDIO_VIDEO_ENABLE => write_out(data, 3 as c_int),
+        GET_FASTFORWARDING => write_out(data, false),
+        GET_INPUT_DEVICE_CAPABILITIES => write_out(data, 1u64 << DEVICE_JOYPAD),
+        SET_MESSAGE
+        | SET_PERFORMANCE_LEVEL
+        | SET_INPUT_DESCRIPTORS
+        | SET_DISK_CONTROL_INTERFACE
+        | SET_DISK_CONTROL_EXT_INTERFACE
+        | SET_SUPPORT_NO_GAME
+        | SET_SUBSYSTEM_INFO
+        | SET_CONTROLLER_INFO
+        | SET_MEMORY_MAPS
+        | SET_SUPPORT_ACHIEVEMENTS
+        | SET_SERIALIZATION_QUIRKS
+        | SET_MINIMUM_AUDIO_LATENCY
+        | SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK => true,
         GET_RUMBLE_INTERFACE => {
             if data.is_null() {
                 return false;
@@ -308,45 +388,92 @@ unsafe fn report_audio_status(skip: bool) {
     status(true, if skip { 0 } else { 100 }, skip);
 }
 
+fn expand5(v: u16) -> u8 {
+    ((v << 3) | (v >> 2)) as u8
+}
+
+fn expand6(v: u16) -> u8 {
+    ((v << 2) | (v >> 4)) as u8
+}
+
+unsafe fn convert_row(src: *const u8, dst: &mut [u8], format: PixelFormat) {
+    if format == PixelFormat::Xrgb8888 {
+        ptr::copy_nonoverlapping(src, dst.as_mut_ptr(), dst.len());
+        return;
+    }
+    for (x, px) in dst.chunks_exact_mut(4).enumerate() {
+        let p = ptr::read_unaligned((src as *const u16).add(x));
+        let (r, g, b) = match format {
+            PixelFormat::Rgb565 => (
+                expand5((p >> 11) & 0x1f),
+                expand6((p >> 5) & 0x3f),
+                expand5(p & 0x1f),
+            ),
+            _ => (
+                expand5((p >> 10) & 0x1f),
+                expand5((p >> 5) & 0x1f),
+                expand5(p & 0x1f),
+            ),
+        };
+        px.copy_from_slice(&[b, g, r, 0]);
+    }
+}
+
+impl Host {
+    unsafe fn draw(
+        &mut self,
+        data: *const u8,
+        pitch: usize,
+        size: (usize, usize),
+        at: (usize, usize),
+        stride: usize,
+    ) {
+        let (cols, rows) = size;
+        for y in 0..rows {
+            let from = ((y + at.1) * stride + at.0) * 4;
+            let dst = &mut self.video[from..from + cols * 4];
+            convert_row(data.add(y * pitch), dst, self.format);
+        }
+    }
+
+    unsafe fn show_centred(
+        &mut self,
+        data: *const u8,
+        width: c_uint,
+        height: c_uint,
+        pitch: usize,
+    ) {
+        let cols = width.min(GBA_W) as usize;
+        let rows = height.min(GBA_H) as usize;
+        let ox = (GBA_W as usize - cols) / 2;
+        let oy = (GBA_H as usize - rows) / 2;
+        if cols != GBA_W as usize || rows != GBA_H as usize {
+            self.video.fill(0);
+        }
+        self.draw(data, pitch, (cols, rows), (ox, oy), GBA_W as usize);
+    }
+
+    unsafe fn show_native(&mut self, data: *const u8, width: c_uint, height: c_uint, pitch: usize) {
+        let (cols, rows) = (width as usize, height as usize);
+        self.width = width;
+        self.height = height;
+        self.video.resize(cols * rows * 4, 0);
+        self.draw(data, pitch, (cols, rows), (0, 0), cols);
+    }
+}
+
 unsafe extern "C" fn video_refresh(
     data: *const c_void,
     width: c_uint,
     height: c_uint,
     pitch: usize,
 ) {
-    if data.is_null() {
+    if data.is_null() || data as usize == HW_FRAME_BUFFER_VALID || width == 0 || height == 0 {
         return;
     }
-    with_host(|h| {
-        let cols = width.min(GBA_W) as usize;
-        let rows = height.min(GBA_H) as usize;
-        let ox = (GBA_W as usize - cols) / 2;
-        let oy = (GBA_H as usize - rows) / 2;
-        if cols != GBA_W as usize || rows != GBA_H as usize {
-            h.video.fill(0);
-        }
-        for y in 0..rows {
-            let src = (data as *const u8).add(y * pitch);
-            let row = ((y + oy) * GBA_W as usize + ox) * 4;
-            match h.format {
-                PixelFormat::Xrgb8888 => {
-                    ptr::copy_nonoverlapping(src, h.video.as_mut_ptr().add(row), cols * 4);
-                }
-                PixelFormat::Rgb565 => {
-                    for x in 0..cols {
-                        let p = ptr::read_unaligned((src as *const u16).add(x));
-                        let r = ((p >> 11) & 0x1f) as u8;
-                        let g = ((p >> 5) & 0x3f) as u8;
-                        let b = (p & 0x1f) as u8;
-                        let o = row + x * 4;
-                        h.video[o] = (b << 3) | (b >> 2);
-                        h.video[o + 1] = (g << 2) | (g >> 4);
-                        h.video[o + 2] = (r << 3) | (r >> 2);
-                        h.video[o + 3] = 0;
-                    }
-                }
-            }
-        }
+    with_host(|h| match h.native {
+        true => h.show_native(data as *const u8, width, height, pitch),
+        false => h.show_centred(data as *const u8, width, height, pitch),
     });
 }
 
@@ -388,10 +515,18 @@ pub struct LibretroCore {
     host: Box<Host>,
     rom: Vec<u8>,
     rom_path: Option<CString>,
-    av: AvInfo,
+    need_fullpath: bool,
     loaded: bool,
     state_size: Option<(usize, usize)>,
     _lib: Library,
+}
+
+fn content(rom: &Path, need_fullpath: bool) -> Result<(PathBuf, Vec<u8>), CoreError> {
+    if need_fullpath {
+        std::fs::metadata(rom)?;
+        return Ok((std::path::absolute(rom)?, Vec::new()));
+    }
+    Ok((rom.to_path_buf(), std::fs::read(rom)?))
 }
 
 fn cdir(path: &Path) -> Result<CString, CoreError> {
@@ -407,6 +542,11 @@ impl LibretroCore {
 
     pub fn open_with(dylib: &Path, system_dir: &Path, save_dir: &Path) -> Result<Self, CoreError> {
         Self::open_preset(dylib, system_dir, save_dir, &[])
+    }
+
+    pub fn native(mut self) -> Self {
+        self.host.native = true;
+        self
     }
 
     pub fn open_preset(
@@ -483,9 +623,25 @@ impl LibretroCore {
         if version != API_VERSION {
             return Err(CoreError::Unsupported(format!("libretro api {version}")));
         }
+        let mut info = SystemInfo {
+            library_name: ptr::null(),
+            library_version: ptr::null(),
+            valid_extensions: ptr::null(),
+            need_fullpath: false,
+            block_extract: false,
+        };
+        unsafe { (api.get_system_info)(&mut info) };
         let mut host = Box::new(Host {
             video: vec![0; VIDEO_BYTES],
-            format: PixelFormat::Xrgb8888,
+            width: GBA_W,
+            height: GBA_H,
+            native: false,
+            aspect: 0.0,
+            av: AvInfo {
+                fps: 0.0,
+                sample_rate: 0.0,
+            },
+            format: PixelFormat::Rgb1555,
             audio: Vec::new(),
             inputs: [0; 2],
             system_dir: cdir(system_dir)?,
@@ -502,6 +658,7 @@ impl LibretroCore {
                 .collect(),
             options_dirty: false,
             declared: std::collections::HashMap::new(),
+            defaults: std::collections::HashMap::new(),
         });
         unsafe {
             let _a = Active::bind(&mut host);
@@ -518,10 +675,7 @@ impl LibretroCore {
             host,
             rom: Vec::new(),
             rom_path: None,
-            av: AvInfo {
-                fps: 0.0,
-                sample_rate: 0.0,
-            },
+            need_fullpath: info.need_fullpath,
             loaded: false,
             state_size: None,
             _lib: lib,
@@ -584,14 +738,18 @@ impl RetroCore for LibretroCore {
     fn load(&mut self, rom: &Path) -> Result<(), CoreError> {
         self.unload();
         self.state_size = None;
-        self.rom = std::fs::read(rom)?;
+        let (path, data) = content(rom, self.need_fullpath)?;
+        self.rom = data;
         self.rom_path = Some(
-            CString::new(rom.as_os_str().as_encoded_bytes())
+            CString::new(path.as_os_str().as_encoded_bytes())
                 .map_err(|_| CoreError::Load("rom path contains a nul".into()))?,
         );
         let info = GameInfo {
             path: self.rom_path.as_ref().map_or(ptr::null(), |p| p.as_ptr()),
-            data: self.rom.as_ptr() as *const c_void,
+            data: match self.need_fullpath {
+                true => ptr::null(),
+                false => self.rom.as_ptr() as *const c_void,
+            },
             size: self.rom.len(),
             meta: ptr::null(),
         };
@@ -607,10 +765,11 @@ impl RetroCore for LibretroCore {
         self.loaded = true;
         let mut av = SystemAvInfo::default();
         unsafe { (self.api.get_system_av_info)(&mut av) };
-        self.av = AvInfo {
+        self.host.av = AvInfo {
             fps: av.timing.fps,
             sample_rate: av.timing.sample_rate,
         };
+        set_geometry(&mut self.host, &av.geometry);
         unsafe { (self.api.set_controller_port_device)(0, DEVICE_JOYPAD) };
         Ok(())
     }
@@ -639,6 +798,21 @@ impl RetroCore for LibretroCore {
     fn set_frame_skip(&mut self, skip: bool) {
         let _a = Active::bind(&mut self.host);
         unsafe { report_audio_status(skip) };
+    }
+
+    fn video_size(&self) -> (u32, u32) {
+        (self.host.width, self.host.height)
+    }
+
+    fn aspect_ratio(&self) -> f32 {
+        match self.host.aspect {
+            a if self.host.native && a > 0.0 => a,
+            _ => self.host.width as f32 / self.host.height as f32,
+        }
+    }
+
+    fn takes_xy(&self) -> bool {
+        self.host.native
     }
 
     fn video_xrgb8888(&self) -> &[u8] {
@@ -712,7 +886,7 @@ impl RetroCore for LibretroCore {
     }
 
     fn av_info(&self) -> AvInfo {
-        self.av
+        self.host.av
     }
 
     fn rumble(&self) -> Rumble {
@@ -749,6 +923,14 @@ mod tests {
     fn host_with(options: HashMap<String, CString>, options_dirty: bool) -> Box<Host> {
         Box::new(Host {
             video: vec![0; VIDEO_BYTES],
+            width: GBA_W,
+            height: GBA_H,
+            native: false,
+            aspect: 0.0,
+            av: AvInfo {
+                fps: 0.0,
+                sample_rate: 0.0,
+            },
             format: PixelFormat::Xrgb8888,
             audio: Vec::new(),
             inputs: [0; 2],
@@ -763,6 +945,7 @@ mod tests {
             options,
             options_dirty,
             declared: HashMap::new(),
+            defaults: HashMap::new(),
         })
     }
 
@@ -1753,5 +1936,433 @@ mod tests {
             &[100u8, 50, 100 ^ 50],
             "the picture was blanked or moved where a duplicate should have kept it"
         );
+    }
+
+    fn native_host(format: PixelFormat) -> Box<Host> {
+        let mut host = host_with(HashMap::new(), false);
+        host.native = true;
+        host.format = format;
+        host
+    }
+
+    fn show(frame: &[u8], width: c_uint, height: c_uint, pitch: usize) {
+        unsafe { video_refresh(frame.as_ptr() as *const c_void, width, height, pitch) };
+    }
+
+    fn picture() -> (u32, u32, Vec<u8>) {
+        unsafe { with_host(|h| (h.width, h.height, h.video.clone())) }.unwrap()
+    }
+
+    #[test]
+    fn a_native_picture_is_kept_at_its_own_size() {
+        let mut host = native_host(PixelFormat::Xrgb8888);
+        let _active = Active::bind(&mut host);
+        let frame = gradient(256, 224);
+        show(&frame, 256, 224, 256 * 4);
+
+        assert_eq!(picture(), (256, 224, frame));
+    }
+
+    #[test]
+    fn a_native_picture_follows_the_core_when_it_changes_size() {
+        let mut host = native_host(PixelFormat::Xrgb8888);
+        let _active = Active::bind(&mut host);
+        for (w, h) in [(256, 240), (512, 448), (320, 240), (640, 480), (256, 224)] {
+            let frame = gradient(w, h);
+            show(&frame, w as c_uint, h as c_uint, w * 4);
+            assert_eq!(picture(), (w as u32, h as u32, frame));
+        }
+    }
+
+    #[test]
+    fn a_native_picture_ignores_the_padding_at_the_end_of_each_row() {
+        let mut host = native_host(PixelFormat::Xrgb8888);
+        let _active = Active::bind(&mut host);
+        let tight = gradient(64, 48);
+        let mut padded = Vec::new();
+        for row in tight.chunks(64 * 4) {
+            padded.extend_from_slice(row);
+            padded.extend_from_slice(&[0xee; 96]);
+        }
+        show(&padded, 64, 48, 64 * 4 + 96);
+
+        assert_eq!(picture(), (64, 48, tight));
+    }
+
+    #[test]
+    fn a_native_picture_with_a_pitch_of_565_pixels_reads_the_right_rows() {
+        let mut host = native_host(PixelFormat::Rgb565);
+        let _active = Active::bind(&mut host);
+        let pitch = 8 * 2;
+        let mut frame = vec![0u8; pitch * 2];
+        frame[0..2].copy_from_slice(&0xf800u16.to_le_bytes());
+        frame[pitch..pitch + 2].copy_from_slice(&0x001fu16.to_le_bytes());
+        show(&frame, 4, 2, pitch);
+
+        let (w, h, video) = picture();
+        assert_eq!((w, h, video.len()), (4, 2, 4 * 2 * 4));
+        assert_eq!(video[0..4], [0, 0, 255, 0], "row 0 starts red");
+        assert_eq!(video[16..20], [255, 0, 0, 0], "row 1 starts blue");
+    }
+
+    #[test]
+    fn a_native_duplicate_frame_keeps_the_picture_and_its_size() {
+        let mut host = native_host(PixelFormat::Xrgb8888);
+        let _active = Active::bind(&mut host);
+        let frame = gradient(512, 448);
+        show(&frame, 512, 448, 512 * 4);
+        unsafe { video_refresh(ptr::null(), 512, 448, 512 * 4) };
+
+        assert_eq!(picture(), (512, 448, frame));
+    }
+
+    #[test]
+    fn a_hardware_frame_marker_is_not_read_as_pixels() {
+        let mut host = native_host(PixelFormat::Xrgb8888);
+        let _active = Active::bind(&mut host);
+        let frame = gradient(64, 48);
+        show(&frame, 64, 48, 64 * 4);
+        unsafe { video_refresh(HW_FRAME_BUFFER_VALID as *const c_void, 640, 480, 0) };
+
+        assert_eq!(picture(), (64, 48, frame));
+    }
+
+    #[test]
+    fn an_empty_frame_is_ignored() {
+        let mut host = native_host(PixelFormat::Xrgb8888);
+        let _active = Active::bind(&mut host);
+        let frame = gradient(64, 48);
+        show(&frame, 64, 48, 64 * 4);
+        show(&frame, 0, 48, 0);
+        show(&frame, 64, 0, 64 * 4);
+
+        assert_eq!(picture(), (64, 48, frame));
+    }
+
+    #[test]
+    fn rgb565_expands_to_the_full_range() {
+        let mut host = native_host(PixelFormat::Rgb565);
+        let _active = Active::bind(&mut host);
+        let px = [0xffffu16, 0xf800, 0x07e0, 0x001f, 0x0000, 0x8410];
+        let frame: Vec<u8> = px.iter().flat_map(|p| p.to_le_bytes()).collect();
+        show(&frame, 6, 1, 12);
+
+        let bgrx: Vec<[u8; 4]> = picture()
+            .2
+            .chunks(4)
+            .map(|p| [p[0], p[1], p[2], p[3]])
+            .collect();
+        assert_eq!(
+            bgrx,
+            [
+                [255, 255, 255, 0],
+                [0, 0, 255, 0],
+                [0, 255, 0, 0],
+                [255, 0, 0, 0],
+                [0, 0, 0, 0],
+                [132, 130, 132, 0],
+            ]
+        );
+    }
+
+    #[test]
+    fn rgb1555_expands_to_the_full_range() {
+        let mut host = native_host(PixelFormat::Rgb1555);
+        let _active = Active::bind(&mut host);
+        let px = [0x7fffu16, 0x7c00, 0x03e0, 0x001f, 0x0000, 0xfc00, 0x4210];
+        let frame: Vec<u8> = px.iter().flat_map(|p| p.to_le_bytes()).collect();
+        show(&frame, 7, 1, 14);
+
+        let bgrx: Vec<[u8; 4]> = picture()
+            .2
+            .chunks(4)
+            .map(|p| [p[0], p[1], p[2], p[3]])
+            .collect();
+        assert_eq!(
+            bgrx,
+            [
+                [255, 255, 255, 0],
+                [0, 0, 255, 0],
+                [0, 255, 0, 0],
+                [255, 0, 0, 0],
+                [0, 0, 0, 0],
+                [0, 0, 255, 0],
+                [132, 132, 132, 0],
+            ]
+        );
+    }
+
+    #[test]
+    fn a_core_that_never_sets_a_pixel_format_gets_0rgb1555() {
+        let mut host = Box::new(Host {
+            format: PixelFormat::Rgb1555,
+            ..*host_with(HashMap::new(), false)
+        });
+        let _active = Active::bind(&mut host);
+        let frame = 0x7c00u16
+            .to_le_bytes()
+            .repeat(GBA_W as usize * GBA_H as usize);
+        show(&frame, GBA_W, GBA_H, GBA_W as usize * 2);
+
+        assert_eq!(picture().2[0..4], [0, 0, 255, 0]);
+    }
+
+    #[test]
+    fn set_pixel_format_accepts_the_three_formats_and_refuses_the_rest() {
+        let mut host = host_with(HashMap::new(), false);
+        let _active = Active::bind(&mut host);
+        let set = |format: c_uint| {
+            let mut f = format;
+            unsafe { environment(SET_PIXEL_FORMAT, &mut f as *mut c_uint as *mut c_void) }
+        };
+
+        assert!(set(PIXEL_FORMAT_0RGB1555));
+        assert!(unsafe { with_host(|h| h.format == PixelFormat::Rgb1555) }.unwrap());
+        assert!(set(PIXEL_FORMAT_RGB565));
+        assert!(unsafe { with_host(|h| h.format == PixelFormat::Rgb565) }.unwrap());
+        assert!(set(PIXEL_FORMAT_XRGB8888));
+        assert!(unsafe { with_host(|h| h.format == PixelFormat::Xrgb8888) }.unwrap());
+        assert!(!set(3), "XRGB2101010 is not supported");
+    }
+
+    #[test]
+    fn a_legacy_picture_still_sits_in_240_by_160_whatever_the_core_reports() {
+        let mut host = host_with(HashMap::new(), false);
+        let _active = Active::bind(&mut host);
+        let frame = gradient(256, 224);
+        show(&frame, 256, 224, 256 * 4);
+
+        let (w, h, video) = picture();
+        assert_eq!((w, h, video.len()), (GBA_W, GBA_H, VIDEO_BYTES));
+    }
+
+    fn geometry(base: (c_uint, c_uint), aspect: f32) -> GameGeometry {
+        GameGeometry {
+            base_width: base.0,
+            base_height: base.1,
+            max_width: base.0,
+            max_height: base.1,
+            aspect_ratio: aspect,
+        }
+    }
+
+    #[test]
+    fn set_geometry_updates_the_aspect_ratio() {
+        let mut host = native_host(PixelFormat::Xrgb8888);
+        let _active = Active::bind(&mut host);
+        let mut g = geometry((256, 224), 4.0 / 3.0);
+        assert!(unsafe { environment(SET_GEOMETRY, &mut g as *mut _ as *mut c_void) });
+        assert_eq!(unsafe { with_host(|h| h.aspect) }, Some(4.0 / 3.0));
+
+        let mut g = geometry((512, 448), 0.0);
+        assert!(unsafe { environment(SET_GEOMETRY, &mut g as *mut _ as *mut c_void) });
+        assert_eq!(
+            unsafe { with_host(|h| h.aspect) },
+            Some(512.0 / 448.0),
+            "no ratio from the core falls back to width over height"
+        );
+        assert!(!unsafe { environment(SET_GEOMETRY, ptr::null_mut()) });
+    }
+
+    #[test]
+    fn set_system_av_info_updates_rate_fps_and_aspect() {
+        let mut host = native_host(PixelFormat::Xrgb8888);
+        let _active = Active::bind(&mut host);
+        let mut av = SystemAvInfo {
+            geometry: geometry((320, 240), 4.0 / 3.0),
+            timing: SystemTiming {
+                fps: 50.0,
+                sample_rate: 44_100.0,
+            },
+        };
+        assert!(unsafe { environment(SET_SYSTEM_AV_INFO, &mut av as *mut _ as *mut c_void) });
+
+        let (fps, rate, aspect) =
+            unsafe { with_host(|h| (h.av.fps, h.av.sample_rate, h.aspect)) }.unwrap();
+        assert_eq!((fps, rate, aspect), (50.0, 44_100.0, 4.0 / 3.0));
+    }
+
+    #[test]
+    fn set_hw_render_is_refused_and_unknown_calls_return_false() {
+        let mut host = native_host(PixelFormat::Xrgb8888);
+        let _active = Active::bind(&mut host);
+        let mut scratch = [0u8; 64];
+        let p = scratch.as_mut_ptr() as *mut c_void;
+
+        assert!(!unsafe { environment(14, p) }, "SET_HW_RENDER");
+        assert!(!unsafe { environment(56, p) }, "GET_PREFERRED_HW_RENDER");
+        assert!(!unsafe { environment(0xfffe, p) });
+        assert!(!unsafe { environment(0xfffe, ptr::null_mut()) });
+    }
+
+    #[test]
+    fn the_calls_a_console_core_makes_to_boot_are_accepted() {
+        let mut host = native_host(PixelFormat::Xrgb8888);
+        let _active = Active::bind(&mut host);
+        let mut scratch = [0u8; 64];
+        let p = scratch.as_mut_ptr() as *mut c_void;
+
+        for cmd in [
+            SET_MESSAGE,
+            SET_PERFORMANCE_LEVEL,
+            SET_INPUT_DESCRIPTORS,
+            SET_DISK_CONTROL_INTERFACE,
+            SET_DISK_CONTROL_EXT_INTERFACE,
+            SET_SUPPORT_NO_GAME,
+            SET_SUBSYSTEM_INFO,
+            SET_CONTROLLER_INFO,
+            SET_MEMORY_MAPS | 0x10000,
+            SET_SUPPORT_ACHIEVEMENTS | 0x10000,
+            SET_SERIALIZATION_QUIRKS,
+            SET_MINIMUM_AUDIO_LATENCY,
+            SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK,
+            GET_INPUT_BITMASKS | 0x10000,
+        ] {
+            assert!(unsafe { environment(cmd, p) }, "environment call {cmd}");
+        }
+    }
+
+    #[test]
+    fn the_answers_a_console_core_asks_for_are_written_out() {
+        let mut host = native_host(PixelFormat::Xrgb8888);
+        let _active = Active::bind(&mut host);
+
+        let mut language = 99 as c_uint;
+        assert!(unsafe { environment(GET_LANGUAGE, &mut language as *mut _ as *mut c_void) });
+        assert_eq!(language, 0, "English");
+
+        let mut enable = 0 as c_int;
+        let cmd = GET_AUDIO_VIDEO_ENABLE | 0x10000;
+        assert!(unsafe { environment(cmd, &mut enable as *mut _ as *mut c_void) });
+        assert_eq!(enable, 3, "video and audio both on");
+
+        let mut fast = true;
+        let cmd = GET_FASTFORWARDING | 0x10000;
+        assert!(unsafe { environment(cmd, &mut fast as *mut _ as *mut c_void) });
+        assert!(!fast);
+
+        let mut caps = 0u64;
+        assert!(unsafe {
+            environment(
+                GET_INPUT_DEVICE_CAPABILITIES,
+                &mut caps as *mut _ as *mut c_void,
+            )
+        });
+        assert_eq!(caps, 1 << DEVICE_JOYPAD);
+
+        assert!(!unsafe { environment(GET_LANGUAGE, ptr::null_mut()) });
+    }
+
+    fn declare_option(host: &mut Host) {
+        let (var, _k, _v) = declaration("core_option", "Option; second|first");
+        let list = [var, end_of_list()];
+        let _active = Active::bind(host);
+        assert!(unsafe { environment(SET_VARIABLES, list.as_ptr() as *mut c_void) });
+    }
+
+    fn get(host: &mut Host, key: &str) -> Option<String> {
+        let _active = Active::bind(host);
+        let key = CString::new(key).unwrap();
+        let mut var = Variable {
+            key: key.as_ptr(),
+            value: ptr::null(),
+        };
+        unsafe { environment(GET_VARIABLE, &mut var as *mut _ as *mut c_void) }.then(|| {
+            unsafe { CStr::from_ptr(var.value) }
+                .to_str()
+                .unwrap()
+                .to_string()
+        })
+    }
+
+    #[test]
+    fn a_native_core_gets_the_declared_default_for_an_option_nobody_set() {
+        let mut host = native_host(PixelFormat::Xrgb8888);
+        declare_option(&mut host);
+
+        assert_eq!(get(&mut host, "core_option").as_deref(), Some("second"));
+        host.options
+            .insert("core_option".to_string(), CString::new("first").unwrap());
+        assert_eq!(get(&mut host, "core_option").as_deref(), Some("first"));
+    }
+
+    #[test]
+    fn a_legacy_core_still_gets_false_for_an_option_nobody_set() {
+        let mut host = host_with(HashMap::new(), false);
+        declare_option(&mut host);
+
+        assert_eq!(get(&mut host, "core_option"), None);
+    }
+
+    #[test]
+    fn content_by_path_hands_the_core_an_absolute_path_and_reads_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let disc = dir.path().join("game.cue");
+        std::fs::write(&disc, b"FILE \"game.bin\" BINARY").unwrap();
+        let (path, data) = content(&disc, true).unwrap();
+
+        assert!(path.is_absolute());
+        assert!(path.ends_with("game.cue"));
+        assert!(data.is_empty());
+    }
+
+    #[test]
+    fn content_by_path_works_from_a_relative_path() {
+        let (path, data) = content(Path::new("Cargo.toml"), true).unwrap();
+
+        assert!(path.is_absolute());
+        assert!(path.ends_with("Cargo.toml"));
+        assert!(data.is_empty());
+    }
+
+    #[test]
+    fn content_by_memory_reads_the_file_and_keeps_the_path_as_given() {
+        let dir = tempfile::tempdir().unwrap();
+        let rom = dir.path().join("game.nes");
+        std::fs::write(&rom, b"NES\x1a").unwrap();
+        let (path, data) = content(&rom, false).unwrap();
+
+        assert_eq!(path, rom);
+        assert_eq!(data, b"NES\x1a");
+    }
+
+    #[test]
+    fn content_that_is_missing_is_an_io_error_either_way() {
+        let gone = Path::new("/nonexistent/disc.chd");
+
+        assert!(matches!(content(gone, true), Err(CoreError::Io(_))));
+        assert!(matches!(content(gone, false), Err(CoreError::Io(_))));
+    }
+
+    #[test]
+    fn input_state_answers_the_triggers_and_the_face_buttons_a_console_pad_has() {
+        let mut host = host_with(HashMap::new(), false);
+        host.inputs = [
+            ButtonMask::L2 | ButtonMask::R2 | ButtonMask::X | ButtonMask::Y,
+            0,
+        ];
+        let _active = Active::bind(&mut host);
+
+        let button = |id| unsafe { input_state(0, DEVICE_JOYPAD, 0, id) };
+        assert_eq!(button(12), 1, "L2");
+        assert_eq!(button(13), 1, "R2");
+        assert_eq!(button(9), 1, "X");
+        assert_eq!(button(1), 1, "Y");
+        assert_eq!(button(10), 0, "L is not held");
+        assert_eq!(button(14), 0, "L3 is not held");
+        let mask = unsafe { input_state(0, DEVICE_JOYPAD, 0, JOYPAD_MASK) } as u16;
+        assert_eq!(
+            mask,
+            ButtonMask::L2 | ButtonMask::R2 | ButtonMask::X | ButtonMask::Y
+        );
+    }
+
+    #[test]
+    fn input_state_ignores_analog_devices() {
+        let mut host = host_with(HashMap::new(), false);
+        host.inputs = [u16::MAX, 0];
+        let _active = Active::bind(&mut host);
+
+        assert_eq!(unsafe { input_state(0, 5, 0, 0) }, 0);
     }
 }
