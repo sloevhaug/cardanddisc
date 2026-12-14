@@ -96,6 +96,10 @@ impl Platform {
         }
     }
 
+    pub fn native_video(self) -> bool {
+        matches!(self, Platform::Snes | Platform::Nes | Platform::Psx)
+    }
+
     pub fn accepts(self, path: &Path) -> bool {
         path.extension()
             .and_then(|e| e.to_str())

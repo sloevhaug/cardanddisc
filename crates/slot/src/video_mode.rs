@@ -3,6 +3,8 @@ use std::path::Path;
 use slot_gfx::{Sizing, SRC_H, SRC_W, WHOLE_TEXTURE};
 use slot_store::{ini, Platform, Scale, Stretch};
 
+pub const CONSOLE_ASPECT: (u32, u32) = (4, 3);
+
 pub const VIDEO_MODE_FILE: &str = "Config/video_mode.txt";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -48,6 +50,9 @@ pub fn picture_for(
 ) -> (Sizing, [f32; 4]) {
     #[cfg(feature = "nds")]
     if platform == Platform::Nds {
+        return (Sizing::Fit, WHOLE_TEXTURE);
+    }
+    if platform.native_video() {
         return (Sizing::Fit, WHOLE_TEXTURE);
     }
     let (w, h) = platform.picture();

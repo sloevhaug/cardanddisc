@@ -3182,6 +3182,9 @@ impl App {
         if self.picture_fills() || self.table_panel() {
             return None;
         }
+        if self.playing_platform().native_video() {
+            return None;
+        }
         let gba = self.playing_platform().hardware() == Platform::Gba;
         match self.picture().0 {
             Sizing::Band => Some(BezelArt::Default),
@@ -3785,6 +3788,9 @@ impl App {
         if platform == Platform::Nds {
             return slot_gfx::game_layout(self.panel, platform.picture(), sizing);
         }
+        if platform.native_video() {
+            return slot_gfx::game_layout(self.panel, video_mode::CONSOLE_ASPECT, sizing);
+        }
         let picture = match source == WHOLE_TEXTURE {
             true => (slot_gfx::SRC_W, slot_gfx::SRC_H),
             false => platform.picture(),
@@ -3794,13 +3800,15 @@ impl App {
 
     pub fn picture_fills(&self) -> bool {
         match self.playing_platform().hardware() {
-            Platform::Gba => false,
+            Platform::Gba | Platform::Snes | Platform::Nes | Platform::Psx => false,
             _ => self.video_mode == VideoMode::Stretch,
         }
     }
 
     fn slot_owns_the_shoulders(&self) -> bool {
-        matches!(self.phase, Phase::Playing { .. }) && self.platform.hardware() != Platform::Gba
+        matches!(self.phase, Phase::Playing { .. })
+            && self.platform.hardware() != Platform::Gba
+            && !self.platform.native_video()
     }
 
     pub fn taken_buttons(&self) -> Vec<Btn> {
@@ -4197,7 +4205,7 @@ impl App {
     }
 
     pub fn may_rewind(&self) -> bool {
-        !self.link_active()
+        !self.link_active() && self.playing_platform() != Platform::Psx
     }
 
     pub fn records_rewind(&self) -> bool {
@@ -4205,10 +4213,13 @@ impl App {
         if self.playing_platform() == Platform::Nds {
             return false;
         }
-        true
+        self.playing_platform() != Platform::Psx
     }
 
     pub fn picture_rect(&self) -> [f32; 4] {
+        if self.platform.native_video() {
+            return WHOLE_TEXTURE;
+        }
         let (w, h) = self.platform.picture();
         let (sw, sh) = (slot_gfx::SRC_W as f32, slot_gfx::SRC_H as f32);
         let (x, y) = ((sw - w as f32) / 2.0, (sh - h as f32) / 2.0);
