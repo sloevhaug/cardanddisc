@@ -500,3 +500,112 @@ pub(crate) fn button_legend(which: ButtonLegend) -> (&'static [u8], u32, u32) {
     let (rgba, w, h) = &all[which as usize];
     (rgba, *w, *h)
 }
+
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum ConsoleArt {
+    SnesBack,
+    SnesBackOpen,
+    SnesFront,
+    SnesPlugged,
+    SnesFlaps,
+    NesBand,
+    NesBase,
+    NesFrame,
+    NesDoor,
+    PsxBand,
+    PsxBase,
+    PsxLid,
+    PsxLidUnder,
+    PsxShadow,
+    Clear,
+}
+
+macro_rules! console_png {
+    ($name:literal, $theme:literal) => {
+        include_bytes!(concat!("../../../assets/console_", $name, "_", $theme, ".png"))
+    };
+}
+
+macro_rules! console_pair {
+    ($name:literal) => {
+        [console_png!($name, "dark"), console_png!($name, "light")]
+    };
+}
+
+impl ConsoleArt {
+    pub const ALL: [ConsoleArt; 15] = [
+        ConsoleArt::SnesBack,
+        ConsoleArt::SnesBackOpen,
+        ConsoleArt::SnesFront,
+        ConsoleArt::SnesPlugged,
+        ConsoleArt::SnesFlaps,
+        ConsoleArt::NesBand,
+        ConsoleArt::NesBase,
+        ConsoleArt::NesFrame,
+        ConsoleArt::NesDoor,
+        ConsoleArt::PsxBand,
+        ConsoleArt::PsxBase,
+        ConsoleArt::PsxLid,
+        ConsoleArt::PsxLidUnder,
+        ConsoleArt::PsxShadow,
+        ConsoleArt::Clear,
+    ];
+
+    pub fn size(self) -> (u32, u32) {
+        match self {
+            ConsoleArt::SnesBack
+            | ConsoleArt::SnesBackOpen
+            | ConsoleArt::SnesFront
+            | ConsoleArt::SnesPlugged
+            | ConsoleArt::NesBand
+            | ConsoleArt::PsxBand
+            | ConsoleArt::Clear => (SLOT_W, SLOT_H),
+            ConsoleArt::SnesFlaps => (276, 14),
+            ConsoleArt::NesBase | ConsoleArt::NesFrame => (SLOT_W, NES_TALL_H),
+            ConsoleArt::NesDoor => (NES_DOOR_W, NES_DOOR_H),
+            ConsoleArt::PsxBase => (SLOT_W, PSX_TALL_H),
+            ConsoleArt::PsxLid | ConsoleArt::PsxLidUnder => (PSX_LID_W, PSX_LID_H),
+            ConsoleArt::PsxShadow => (PSX_SHADOW_W, PSX_SHADOW_H),
+        }
+    }
+
+    fn pngs(self) -> Option<[&'static [u8]; 2]> {
+        Some(match self {
+            ConsoleArt::SnesBack => console_pair!("snes_back"),
+            ConsoleArt::SnesBackOpen => console_pair!("snes_back_open"),
+            ConsoleArt::SnesFront => console_pair!("snes_front"),
+            ConsoleArt::SnesPlugged => console_pair!("snes_plugged"),
+            ConsoleArt::SnesFlaps => console_pair!("snes_flaps"),
+            ConsoleArt::NesBand => console_pair!("nes_band"),
+            ConsoleArt::NesBase => console_pair!("nes_base"),
+            ConsoleArt::NesFrame => console_pair!("nes_frame"),
+            ConsoleArt::NesDoor => console_pair!("nes_door"),
+            ConsoleArt::PsxBand => console_pair!("psx_band"),
+            ConsoleArt::PsxBase => console_pair!("psx_base"),
+            ConsoleArt::PsxLid => console_pair!("psx_lid"),
+            ConsoleArt::PsxLidUnder => console_pair!("psx_lid_under"),
+            ConsoleArt::PsxShadow => console_pair!("psx_shadow"),
+            ConsoleArt::Clear => return None,
+        })
+    }
+
+    pub fn pixels(self, light: bool) -> &'static [u8] {
+        static CELLS: [OnceLock<Vec<u8>>; 2 * ConsoleArt::ALL.len()] =
+            [const { OnceLock::new() }; 2 * ConsoleArt::ALL.len()];
+        let at = ConsoleArt::ALL.iter().position(|a| *a == self).unwrap_or(0) * 2 + usize::from(light);
+        let (w, h) = self.size();
+        match self.pngs() {
+            Some(pngs) => load(pngs[usize::from(light)], w, h, &CELLS[at]),
+            None => CELLS[at].get_or_init(|| vec![0; (w * h * 4) as usize]),
+        }
+    }
+}
+
+pub const NES_TALL_H: u32 = 154;
+pub const NES_DOOR_W: u32 = 320;
+pub const NES_DOOR_H: u32 = 112;
+pub const PSX_TALL_H: u32 = 214;
+pub const PSX_LID_W: u32 = 356;
+pub const PSX_LID_H: u32 = 180;
+pub const PSX_SHADOW_W: u32 = 340;
+pub const PSX_SHADOW_H: u32 = 170;

@@ -13,6 +13,7 @@ use slot_store::{
     BRIGHTNESS_MAX, DIM_MAX, RING_MAX, SUNLIGHT_MAX, VOLUME_MAX,
 };
 use slot_ui::{
+    Console, ConsoleChrome, ConsoleFaces,
     board_from_shaped, draw_empty_slot, draw_footer, draw_ground, draw_sticker, ease, footer_ink,
     grown, lid_at, lid_from_shaped, lift_of, repeat_gap, seats, shelf_cart_shaped, BezelArt,
     ClockFaces, ClockPicker, ClockRow, ClockScreen, Draw, FfState, GbShell, Guide, Hud, HudKind,
@@ -38,6 +39,7 @@ use crate::link_start::{link_port, LinkFail, LinkProgress, LinkStarter, LinkStep
 use crate::loading_mark::LoadingMark;
 use crate::persist::{self, Snapshot};
 use crate::print_scene::{print_draws, Cue, PrintArtState, PrintFrame, PrintTextures};
+use crate::seat_spec::{self, cue_between, SeatSpec};
 use crate::romm::{no_romm_jobs, PairFail, RommEvent, RommJob, RommJobs};
 use crate::server::{ServerNet, ServerPaper, ServerSession};
 use crate::shelf_slide::{ShelfSlide, SLIDE_MS};
@@ -802,6 +804,10 @@ pub struct App {
     bolt: Option<TexId>,
     hud_bolt: Option<TexId>,
     slot_faces: Option<(TexId, TexId)>,
+    consoles: Option<ConsoleFaces>,
+    band_to: Option<Console>,
+    band_from: Console,
+    band_t0: Millis,
     shelf_platform: slot_ui::Printed,
     name_pending: bool,
     slot_letter: Option<char>,
@@ -963,6 +969,7 @@ pub struct App {
 const FACE_AHEAD: i32 = 8;
 const SHELF_REPEAT_MS: Millis = SLIDE_MS + 40;
 const SLIDE_PITCH: f32 = 0.85;
+const BAND_SWAP_MS: Millis = 200;
 const FACE_KEEP: i32 = 12;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1337,6 +1344,10 @@ impl App {
             bolt: None,
             hud_bolt: None,
             slot_faces: None,
+            consoles: None,
+            band_to: None,
+            band_from: Console::Handheld,
+            band_t0: 0,
             shelf_platform: slot_ui::Printed::default(),
             name_pending: false,
             slot_letter: None,
@@ -1461,9 +1472,10 @@ impl App {
                 self.shelf_at = at;
                 self.shelf_mut().select(i);
                 self.insert(false);
+                let spec = self.seat_spec();
                 if let Phase::Inserting { resumed, t, .. } = &mut self.phase {
                     *resumed = true;
-                    *t = INSERT_S;
+                    *t = spec.insert_s;
                 }
             }
             None => {
@@ -3645,6 +3657,100 @@ impl App {
 
     pub fn set_slot_faces(&mut self, back: TexId, front: TexId) {
         self.slot_faces = Some((back, front));
+    }
+
+    pub fn set_console_faces(&mut self, faces: ConsoleFaces) {
+        self.consoles = Some(faces);
+    }
+
+    fn band_console(&self) -> Console {
+        let seated = matches!(
+            self.phase,
+            Phase::Inserting { .. }
+                | Phase::Playing { .. }
+                | Phase::Ejecting { .. }
+                | Phase::Polaroids { .. }
+                | Phase::Doze { cart: Some(_) }
+        );
+        match self.seated_cart().filter(|_| seated) {
+            Some(cart) => Console::of(cart.platform),
+            None => self.shelf_console(),
+        }
+    }
+
+    fn shelf_console(&self) -> Console {
+        let shelf = self.shelf();
+        let rack = self.shelves[self.shelf_at].0;
+        match shelf.carts.get(shelf.index) {
+            Some(cart) => Console::of(cart.platform),
+            None => rack.platform().map_or(Console::Handheld, Console::of),
+        }
+    }
+
+    fn band_faces_of(&self, console: Console) -> Option<(TexId, TexId)> {
+        let own = self.consoles.as_ref().and_then(|f| f.band(console));
+        own.or(self.slot_faces)
+    }
+
+    fn plugged_now(&self) -> Option<TexId> {
+        let own = self
+            .consoles
+            .as_ref()
+            .and_then(|f| f.plugged(self.band_console()));
+        own.or(self.plugged_face)
+    }
+
+    fn sync_band(&mut self) {
+        let want = self.band_console();
+        let now = self.now();
+        let Some(to) = self.band_to else {
+            self.band_to = Some(want);
+            self.band_from = want;
+            return;
+        };
+        if to == want {
+            return;
+        }
+        self.band_from = self.shown_band();
+        self.band_to = Some(want);
+        let animate = self.consoles.is_some() && matches!(self.phase, Phase::Shelf);
+        self.band_t0 = match animate {
+            true => now,
+            false => now.saturating_sub(BAND_SWAP_MS),
+        };
+    }
+
+    fn band_swap(&self) -> Option<(Console, f32)> {
+        let to = self.band_to?;
+        let u = self.now().saturating_sub(self.band_t0) as f32 / BAND_SWAP_MS as f32;
+        match u {
+            u if u >= 1.0 => None,
+            u if u < 0.5 => Some((self.band_from, MOUTH_H * ease(u * 2.0))),
+            u => Some((to, MOUTH_H * (1.0 - ease((u - 0.5) * 2.0)))),
+        }
+    }
+
+    fn shown_band(&self) -> Console {
+        match self.band_swap() {
+            Some((console, _)) => console,
+            None => self.band_to.unwrap_or(Console::Handheld),
+        }
+    }
+
+    fn band_dy(&self) -> f32 {
+        self.band_swap().map_or(0.0, |(_, dy)| dy)
+    }
+
+    fn draw_band(&self, out: &mut Vec<Draw>) {
+        let canvas = self.canvas();
+        match self.band_swap() {
+            None => draw_empty_slot(canvas, self.band_faces_of(self.band_console()), out),
+            Some((console, dy)) => {
+                let start = out.len();
+                draw_empty_slot(canvas, self.band_faces_of(console), out);
+                shift_down(&mut out[start..], dy);
+            }
+        }
     }
 
     pub fn set_ds_slot_faces(&mut self, back: TexId, front: TexId) {
@@ -6704,10 +6810,11 @@ impl App {
                 self.finish_unwrap(&stem);
             }
         }
-        let mut touched = false;
         let at = self.shelf_at;
         let fly = self.ds_fly_rates();
-        let clicks = self.cart_clicks();
+        let spec = self.seat_spec();
+        let refused = self.refused_from.is_some();
+        let mut touched = None;
         let next = match &mut self.phase {
             Phase::Shelf => {
                 let shelf = &mut self.shelves[at].1;
@@ -6727,13 +6834,14 @@ impl App {
                 ..
             } => {
                 let was = *t;
-                *t += match *t < SEATED_AT {
+                *t += match *t < spec.seated_at {
                     true => dt * fly.0,
                     false => dt,
                 };
-                let at = SEATED_AT - clicks.0.lead() * fly.0;
-                touched = !*resumed && was < at && *t >= at;
-                (*t >= INSERT_S && *core_ready).then(|| Phase::Playing {
+                if !*resumed {
+                    touched = cue_between(spec.insert, was, *t, fly.0);
+                }
+                (*t >= spec.insert_s && *core_ready).then(|| Phase::Playing {
                     cart: std::mem::take(cart),
                 })
             }
@@ -6744,18 +6852,16 @@ impl App {
                         true => dt * fly.1,
                         false => dt,
                     };
-                    let at = clicks.2 - clicks.1.lead() * fly.1;
-                    touched = was < at && *t >= at;
+                    if !refused {
+                        touched = cue_between(spec.eject, was, *t, fly.1);
+                    }
                 }
-                (*t >= EJECT_S).then_some(Phase::Shelf)
+                (*t >= spec.eject_s).then_some(Phase::Shelf)
             }
             _ => None,
         };
-        if touched {
-            self.sfx = Some(match self.phase {
-                Phase::Ejecting { .. } => clicks.1,
-                _ => clicks.0,
-            });
+        if touched.is_some() {
+            self.sfx = touched;
         }
         if let Some(phase) = next {
             if matches!(self.phase, Phase::Ejecting { .. }) && self.two_panels && self.ds_seated() {
@@ -6784,6 +6890,7 @@ impl App {
         }
         self.step_screen(dt);
         self.step_footer(dt);
+        self.sync_band();
     }
 
     fn step_screen(&mut self, dt: f32) {
@@ -6915,7 +7022,7 @@ impl App {
     }
 
     fn powering_up(&self) -> bool {
-        matches!(self.phase, Phase::Inserting { t, resumed: false, .. } if t >= INSERT_S)
+        matches!(self.phase, Phase::Inserting { t, resumed: false, .. } if t >= self.seat_spec().insert_s)
     }
 
     pub fn blank_panel(&self) -> Option<[u8; 3]> {
@@ -7272,7 +7379,7 @@ impl App {
     }
 
     fn refuse_out(&mut self, cart: String, caught: f32) {
-        let t = (1.0 - caught) * EJECT_S;
+        let t = (1.0 - caught) * self.seat_spec().eject_s;
         self.phase = Phase::Ejecting { cart, t };
         self.refused_from = Some(t);
     }
@@ -7292,10 +7399,10 @@ impl App {
                 if *resumed {
                     1.0
                 } else {
-                    (t / SEATED_AT).clamp(0.0, 1.0)
+                    (t / self.seat_spec().seated_at).clamp(0.0, 1.0)
                 }
             }
-            Phase::Ejecting { t, .. } => 1.0 - (t / EJECT_S).clamp(0.0, 1.0),
+            Phase::Ejecting { t, .. } => 1.0 - (t / self.seat_spec().eject_s).clamp(0.0, 1.0),
             _ => 1.0,
         }
     }
@@ -7372,12 +7479,12 @@ impl App {
         }
     }
 
-    fn cart_clicks(&self) -> (Sfx, Sfx, f32) {
+    pub fn seat_spec(&self) -> SeatSpec {
         #[cfg(feature = "nds")]
         if self.two_panels && self.ds_seated() {
-            return (Sfx::DsInsert, Sfx::DsEject, DS_PRESS_END * EJECT_S);
+            return DS_SPEC;
         }
-        (Sfx::Insert, Sfx::Eject, Sfx::Eject.lead())
+        *seat_spec::spec(self.seated_platform.unwrap_or(self.platform))
     }
 
     fn ds_flying(&self) -> bool {
@@ -7491,7 +7598,7 @@ impl App {
                 .draw_row(canvas, None, shake, 0.0, 1.0, out);
             shift_down(&mut out[start..], off * canvas.h * SLIDE_PITCH);
         }
-        draw_empty_slot(canvas, self.slot_faces, out);
+        self.draw_band(out);
         let (title, alpha) = slide.title(now);
         slot_ui::draw_slot_title(canvas, title, alpha, out);
     }
@@ -7782,7 +7889,7 @@ impl App {
                     canvas: self.canvas(),
                 }
                 .draw(out);
-                slot_ui::draw_plugged_slot(self.canvas(), self.plugged_face, 1.0, out);
+                slot_ui::draw_plugged_slot(self.canvas(), self.plugged_now(), 1.0, out);
                 self.draw_clock_legends(picker, *from_menu, out);
                 return;
             }
@@ -7834,7 +7941,7 @@ impl App {
                             dim,
                             out,
                         );
-                        draw_empty_slot(self.canvas(), self.slot_faces, out);
+                        self.draw_band(out);
                     }
                     _ => {
                         if self.edit.is_some() {
@@ -7842,16 +7949,21 @@ impl App {
                         } else if self.draw_leaving(out) || self.draw_pressing(out) {
                         } else if let Some(part) = self.ds_parted() {
                             self.shelf().draw_row_parted(self.canvas(), None, part, out);
-                            draw_empty_slot(self.canvas(), self.slot_faces, out);
+                            self.draw_band(out);
                         } else if !self.draw_unwrap(out) {
                             match self.live_slide() {
                                 Some(slide) => self.draw_sliding(slide, out),
-                                None => self.shelf().draw(
-                                    self.canvas(),
-                                    self.shelf_shake(),
-                                    self.slot_faces,
-                                    out,
-                                ),
+                                None => {
+                                    self.shelf().draw_row(
+                                        self.canvas(),
+                                        None,
+                                        self.shelf_shake(),
+                                        0.0,
+                                        1.0,
+                                        out,
+                                    );
+                                    self.draw_band(out);
+                                }
                             }
                         }
                         let name_alpha = match &self.edit {
@@ -7869,10 +7981,11 @@ impl App {
                     }
                 }
                 if self.edit.is_some() && self.core_picker_shown().is_none() {
-                    slot_ui::draw_plugged_slot(self.canvas(), self.plugged_face, 1.0, out);
+                    slot_ui::draw_plugged_slot(self.canvas(), self.plugged_now(), 1.0, out);
                     self.draw_picking_legends(out);
                     self.draw_heading(out);
                 } else {
+                    let start = out.len();
                     draw_footer(
                         self.canvas(),
                         self.gauge(),
@@ -7884,10 +7997,11 @@ impl App {
                     if self.wifi_up() {
                         slot_ui::draw_wifi_icon(self.canvas(), self.gauge(), self.wifi_face(), out);
                     }
+                    shift_down(&mut out[start..], self.band_dy());
                 }
                 if let Some(picker) = self.core_picker_shown() {
                     let lift = lift_of(picker.openness(self.now()));
-                    slot_ui::draw_plugged_slot(self.canvas(), self.plugged_face, lift, out);
+                    slot_ui::draw_plugged_slot(self.canvas(), self.plugged_now(), lift, out);
                 }
             }
             Phase::About => {
@@ -7912,14 +8026,14 @@ impl App {
                 if !resumed {
                     self.draw_background(out);
                     self.shelf()
-                        .draw_row(self.canvas(), Some(cart), 0.0, self.seat(), 1.0, out);
+                        .draw_row(self.canvas(), Some(cart), 0.0, self.recede(cart), 1.0, out);
                 }
                 self.chrome(cart, 0.0, out);
             }
             Phase::Ejecting { cart, .. } => {
                 self.draw_background(out);
                 self.shelf()
-                    .draw_row(self.canvas(), Some(cart), 0.0, self.seat(), 1.0, out);
+                    .draw_row(self.canvas(), Some(cart), 0.0, self.recede(cart), 1.0, out);
                 self.chrome(cart, 0.0, out);
             }
             Phase::Playing { cart } if self.screen < 1.0 => {
@@ -8082,21 +8196,21 @@ impl App {
             Phase::Playing { cart } if self.footer > 0.0 => {
                 let row = self.in_game_menu_shown().or(self.footer_row);
                 match row.is_some_and(QuickRow::binds) {
-                    true => slot_ui::draw_plugged_slot(self.canvas(), self.plugged_face, 1.0, out),
+                    true => slot_ui::draw_plugged_slot(self.canvas(), self.plugged_now(), 1.0, out),
                     false => self.draw_seated_mouth(cart, out),
                 }
                 row
             }
             Phase::QuickMenu { row } if row.binds() => {
-                slot_ui::draw_plugged_slot(self.canvas(), self.plugged_face, 1.0, out);
+                slot_ui::draw_plugged_slot(self.canvas(), self.plugged_now(), 1.0, out);
                 Some(*row)
             }
             Phase::QuickMenu { row } => {
-                draw_empty_slot(self.canvas(), self.slot_faces, out);
+                self.draw_band(out);
                 Some(*row)
             }
             Phase::About => {
-                draw_empty_slot(self.canvas(), self.slot_faces, out);
+                self.draw_band(out);
                 self.draw_about_legend(out);
                 return;
             }
@@ -8132,6 +8246,25 @@ impl App {
             return;
         };
         let (rest, scale) = self.shelf().selected_at(self.canvas());
+        if let Some(faces) = self.console_faces_for(cart.platform) {
+            return ConsoleChrome {
+                cart,
+                face,
+                behind: self.shelf().behind(stem),
+                rest,
+                scale,
+                seat: 1.0,
+                eject: false,
+                alert: None,
+                dim: 0.0,
+                screen: 0.0,
+                game: false,
+                over: true,
+                faces,
+                canvas: self.canvas(),
+            }
+            .draw(out);
+        }
         SlotChrome {
             cart,
             face,
@@ -8552,7 +8685,7 @@ impl App {
             [x + w / 2.0, rect[1] + h / 2.0],
             crate::editing::hold_jiggle(t),
         );
-        draw_empty_slot(canvas, self.slot_faces, out);
+        self.draw_band(out);
         true
     }
 
@@ -9541,28 +9674,67 @@ impl App {
         };
         let alpha = self.alert_alpha();
         let (rest, scale) = self.shelf().selected_at(self.canvas());
+        let alert = self.alert_face.filter(|_| alpha > 0.0).map(|t| (t, alpha));
+        let over = !self.powering_up()
+            && !matches!(
+                &self.phase,
+                Phase::Inserting { resumed: true, .. }
+                    | Phase::Playing { .. }
+                    | Phase::Ejecting { .. }
+            );
+        if let Some(faces) = self.console_faces_for(cart.platform) {
+            return ConsoleChrome {
+                cart,
+                face,
+                behind: self.shelf().behind(stem),
+                rest,
+                scale,
+                seat: self.seat(),
+                eject: self.ejecting_for_real(),
+                alert,
+                dim,
+                screen: self.screen,
+                game: self.panel_lit(),
+                over,
+                faces,
+                canvas: self.canvas(),
+            }
+            .draw(out);
+        }
         SlotChrome {
             cart,
             face,
             rest,
             scale,
             seat: self.seat(),
-            alert: self.alert_face.filter(|_| alpha > 0.0).map(|t| (t, alpha)),
+            alert,
             dim,
             screen: self.screen,
             game: self.panel_lit(),
-            over: !self.powering_up()
-                && !matches!(
-                    &self.phase,
-                    Phase::Inserting { resumed: true, .. }
-                        | Phase::Playing { .. }
-                        | Phase::Ejecting { .. }
-                ),
+            over,
             behind: self.shelf().behind(stem),
             slot: self.slot_faces_for(stem),
             canvas: self.canvas(),
         }
         .draw(out);
+    }
+
+    fn console_faces_for(&self, platform: Platform) -> Option<&ConsoleFaces> {
+        self.consoles
+            .as_ref()
+            .filter(|_| Console::of(platform) != Console::Handheld)
+    }
+
+    fn ejecting_for_real(&self) -> bool {
+        matches!(self.phase, Phase::Ejecting { .. }) && self.refused_from.is_none()
+    }
+
+    fn recede(&self, stem: &str) -> f32 {
+        let platform = self.shelf().find(stem).map(|(c, _)| c.platform);
+        match platform.and_then(|p| self.console_faces_for(p).map(|_| p)) {
+            Some(p) => slot_ui::recede(Console::of(p), self.seat(), self.ejecting_for_real()),
+            None => self.seat(),
+        }
     }
 
     pub fn alert_visible(&self) -> bool {
@@ -9573,7 +9745,7 @@ impl App {
         let (Some(from), Phase::Ejecting { t, .. }) = (self.refused_from, &self.phase) else {
             return 0.0;
         };
-        let span = EJECT_S - from;
+        let span = self.seat_spec().eject_s - from;
         if span <= 0.0 {
             return 0.0;
         }
@@ -11013,7 +11185,7 @@ impl App {
                 .draw_row(canvas, Some(&studio.cart.stem), 0.0, 0.0, 1.0, out);
             self.draw_studio_ground((e - 1.0) * self.canvas().h, out);
             self.draw_studio_cart(out);
-            return draw_empty_slot(canvas, self.slot_faces, out);
+            return self.draw_band(out);
         }
         self.draw_studio_ground(0.0, out);
         let shown = view(studio, canvas.w);
@@ -11066,9 +11238,9 @@ impl App {
             }
         }
         if shown.closed_bar {
-            slot_ui::draw_plugged_slot(canvas, self.plugged_face, 1.0, out);
+            slot_ui::draw_plugged_slot(canvas, self.plugged_now(), 1.0, out);
         } else {
-            draw_empty_slot(canvas, self.slot_faces, out);
+            self.draw_band(out);
         }
         if let (Some(scene), Some(tex)) = (&self.studio_scene, &self.studio_tex) {
             self.draw_apply_cart(scene, tex, true, out);
@@ -12292,7 +12464,7 @@ impl App {
             }
             None => return,
         };
-        draw_empty_slot(canvas, self.slot_faces, out);
+        self.draw_band(out);
         if let Some(legends) = self.fetch_legends {
             let legends = legends[usize::from(self.light())];
             self.draw_side_legend(legends[legend], false, self.legend_y(), out);
@@ -13237,7 +13409,7 @@ impl App {
             canvas,
             out,
         );
-        draw_empty_slot(canvas, self.slot_faces, out);
+        self.draw_band(out);
         true
     }
 
@@ -13401,7 +13573,7 @@ impl App {
             canvas: self.canvas(),
         }
         .draw(out);
-        draw_empty_slot(self.canvas(), self.slot_faces, out);
+        self.draw_band(out);
         let Some(net) = self.net_legends.as_ref() else {
             return;
         };
@@ -13725,7 +13897,7 @@ impl App {
             if kb.help() {
                 return;
             }
-            draw_empty_slot(self.canvas(), self.slot_faces, out);
+            self.draw_band(out);
             slot_ui::draw_keyboard_legends(self.canvas(), tex, out);
             return;
         }
@@ -13739,7 +13911,7 @@ impl App {
             canvas: self.canvas(),
         }
         .draw(out);
-        draw_empty_slot(self.canvas(), self.slot_faces, out);
+        self.draw_band(out);
         let Some(faces) = &self.quick_menu_faces else {
             return;
         };
@@ -15601,6 +15773,20 @@ const DS_LINE_UP: f32 = -180.0;
 const DS_OFF_TOP: f32 = -720.0;
 const DS_PRESS: f32 = 10.0;
 const DS_PRESS_END: f32 = 0.25 / DS_EJECT_FLY_S;
+#[cfg(feature = "nds")]
+const DS_SPEC: SeatSpec = SeatSpec {
+    seated_at: SEATED_AT,
+    insert_s: INSERT_S,
+    eject_s: EJECT_S,
+    insert: &[seat_spec::SeatCue {
+        sfx: Sfx::DsInsert,
+        at: SEATED_AT,
+    }],
+    eject: &[seat_spec::SeatCue {
+        sfx: Sfx::DsEject,
+        at: DS_PRESS_END * EJECT_S,
+    }],
+};
 const DS_LATCH_END: f32 = DS_PRESS_END + DS_CLICK_GAP_S / DS_EJECT_FLY_S;
 const DS_SPRUNG: f32 = DS_LATCH_END + 0.3 / DS_EJECT_FLY_S;
 

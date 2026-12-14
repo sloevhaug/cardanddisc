@@ -4,6 +4,15 @@ const EJECT: &[u8] = include_bytes!("../../assets/eject.pcm");
 const DS_INSERT: &[u8] = include_bytes!("../../assets/ds_insert.pcm");
 #[cfg(feature = "nds")]
 const DS_EJECT: &[u8] = include_bytes!("../../assets/ds_eject.pcm");
+const SNES_INSERT: &[u8] = include_bytes!("../../assets/snes_insert.pcm");
+const SNES_EJECT: &[u8] = include_bytes!("../../assets/snes_eject.pcm");
+const NES_SLIDE: &[u8] = include_bytes!("../../assets/nes_slide.pcm");
+const NES_CLICK: &[u8] = include_bytes!("../../assets/nes_click.pcm");
+const NES_POP: &[u8] = include_bytes!("../../assets/nes_pop.pcm");
+const PSX_SNAP: &[u8] = include_bytes!("../../assets/psx_snap.pcm");
+const PSX_SPIN: &[u8] = include_bytes!("../../assets/psx_spin.pcm");
+const PSX_SPIN_DOWN: &[u8] = include_bytes!("../../assets/psx_spin_down.pcm");
+const PSX_THUNK: &[u8] = include_bytes!("../../assets/psx_thunk.pcm");
 const PRINT_BUZZ: &[u8] = include_bytes!("../../../../assets/server/buzz.pcm");
 const TEAR: &[u8] = include_bytes!("../../../../assets/server/tear.pcm");
 const ASSET_HZ: f32 = 48_000.0;
@@ -16,12 +25,21 @@ pub enum Sfx {
     DsInsert,
     #[cfg(feature = "nds")]
     DsEject,
+    SnesInsert,
+    SnesEject,
+    NesSlide,
+    NesClick,
+    NesPop,
+    PsxSnap,
+    PsxSpin,
+    PsxSpinDown,
+    PsxThunk,
     PrintBuzz,
     Tear,
 }
 
 impl Sfx {
-    pub fn lead(self) -> f32 {
+    pub const fn lead(self) -> f32 {
         match self {
             Sfx::Insert => 0.097,
             Sfx::Eject => 0.021,
@@ -29,6 +47,13 @@ impl Sfx {
             Sfx::DsInsert => 0.541,
             #[cfg(feature = "nds")]
             Sfx::DsEject => 0.011,
+            Sfx::SnesInsert => 0.091,
+            Sfx::SnesEject => 0.018,
+            Sfx::NesClick => 0.056,
+            Sfx::NesPop => 0.015,
+            Sfx::PsxSnap => 0.012,
+            Sfx::PsxThunk => 0.045,
+            Sfx::NesSlide | Sfx::PsxSpin | Sfx::PsxSpinDown => 0.0,
             Sfx::PrintBuzz | Sfx::Tear => 0.0,
         }
     }
@@ -41,6 +66,15 @@ impl Sfx {
             Sfx::DsInsert => DS_INSERT,
             #[cfg(feature = "nds")]
             Sfx::DsEject => DS_EJECT,
+            Sfx::SnesInsert => SNES_INSERT,
+            Sfx::SnesEject => SNES_EJECT,
+            Sfx::NesSlide => NES_SLIDE,
+            Sfx::NesClick => NES_CLICK,
+            Sfx::NesPop => NES_POP,
+            Sfx::PsxSnap => PSX_SNAP,
+            Sfx::PsxSpin => PSX_SPIN,
+            Sfx::PsxSpinDown => PSX_SPIN_DOWN,
+            Sfx::PsxThunk => PSX_THUNK,
             Sfx::PrintBuzz => PRINT_BUZZ,
             Sfx::Tear => TEAR,
         }
@@ -49,6 +83,9 @@ impl Sfx {
     fn level(self) -> f32 {
         match self {
             Sfx::Insert | Sfx::Eject => 1.0,
+            Sfx::NesSlide | Sfx::PsxSpin | Sfx::PsxSpinDown => 1.0,
+            Sfx::NesClick => 0.75,
+            Sfx::SnesInsert | Sfx::SnesEject | Sfx::NesPop | Sfx::PsxSnap | Sfx::PsxThunk => 0.7,
             #[cfg(feature = "nds")]
             Sfx::DsInsert | Sfx::DsEject => 1.0,
             Sfx::PrintBuzz => 0.40,

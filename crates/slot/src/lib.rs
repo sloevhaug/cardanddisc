@@ -64,6 +64,7 @@ pub mod rewind;
 pub mod romm;
 pub mod root;
 pub mod screen;
+pub mod seat_spec;
 pub mod server;
 pub mod session;
 pub mod shelf_slide;

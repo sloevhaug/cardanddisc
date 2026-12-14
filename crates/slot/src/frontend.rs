@@ -528,6 +528,7 @@ struct Clocks {
 
 struct ShelfLook {
     slot: [[TexId; 2]; 2],
+    consoles: [slot_ui::ConsoleFaces; 2],
     ds_slot: Option<[[TexId; 2]; 2]>,
     plugged: [TexId; 2],
     bolt: [TexId; 2],
@@ -815,6 +816,12 @@ impl Frontend {
                 [upload(slot_back_light()), upload(slot_front_light())],
             ]
         };
+        let consoles = [false, true].map(|light| {
+            slot_ui::ConsoleFaces::new(|art| {
+                let (w, h) = art.size();
+                compositor.create_texture(w, h, art.pixels(light))
+            })
+        });
         #[cfg(feature = "nds")]
         let ds_slot = {
             let mut upload =
@@ -855,6 +862,7 @@ impl Frontend {
         self.session.app_mut().set_wifi_faces(wifi);
         self.look = Some(ShelfLook {
             slot,
+            consoles,
             ds_slot,
             plugged,
             bolt,
@@ -926,6 +934,9 @@ impl Frontend {
             return;
         }
         self.session.app_mut().set_slot_faces(slot[0], slot[1]);
+        if let Some(consoles) = self.look.as_ref().map(|look| look.consoles[usize::from(light)]) {
+            self.session.app_mut().set_console_faces(consoles);
+        }
         if let Some(ds) = self.look.as_ref().and_then(|look| look.ds_slot) {
             let ds = ds[usize::from(light)];
             self.session.app_mut().set_ds_slot_faces(ds[0], ds[1]);

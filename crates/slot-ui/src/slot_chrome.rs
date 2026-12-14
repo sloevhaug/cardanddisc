@@ -235,7 +235,7 @@ fn band(x: f32, y: f32, w: f32, h: f32, c: [f32; 4], alpha: f32) -> Draw {
     }
 }
 
-fn strip(canvas: Canvas, tex: TexId, alpha: f32, out: &mut Vec<Draw>) {
+pub(crate) fn strip(canvas: Canvas, tex: TexId, alpha: f32, out: &mut Vec<Draw>) {
     let y = band_y(canvas);
     let tex_w = crate::bitmaps::SLOT_W as f32;
     if canvas.w <= tex_w {

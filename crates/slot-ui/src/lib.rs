@@ -1,9 +1,16 @@
 mod art;
 pub use art::{cover, cover_bytes, decode_png_bytes};
 mod bitmaps;
+mod console_chrome;
 pub use bitmaps::{
     link_port, link_port_light, slot_back, slot_back_light, slot_front, slot_front_light,
-    slot_plugged, slot_plugged_light, Mould, SLOT_H, SLOT_W,
+    slot_plugged, slot_plugged_light, ConsoleArt, Mould, SLOT_H, SLOT_W,
+};
+pub use console_chrome::{
+    nes_pose, psx_pose, recede, snes_eject_travel, snes_insert_travel, Console, ConsoleChrome,
+    ConsoleFaces, NesPose, PsxPose, NES_CLICK_AT, NES_EJECT_CLICK_AT, NES_EJECT_SLIDE_AT,
+    NES_SLIDE_AT, PSX_EJECT_LIFT_AT, PSX_EJECT_SPIN_AT, PSX_EJECT_THUNK_AT, PSX_SNAP_AT,
+    PSX_SPIN_AT, PSX_THUNK_AT, SNES_THUD_AT,
 };
 mod backdrop;
 mod barcode;

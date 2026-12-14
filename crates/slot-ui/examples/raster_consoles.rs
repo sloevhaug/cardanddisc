@@ -1,10 +1,11 @@
-//! Rasterise the SNES cart, NES cart and PSX disc SVGs into the repo's `assets/` folder.
+//! Rasterise the SNES cart, NES cart and PSX disc SVGs, and the three consoles' bands, into the
+//! repo's `assets/` folder.
 //!
 //!     cargo run -p slot-ui --example raster_consoles [PREVIEW_DIR]
 //!
-//! Slot loads `assets/{snes_cart,nes_cart,psx_disc}.png` and their `_gloss.png` overlays, never the
-//! SVGs. With a preview directory, each is also written there
-//! at 2x.
+//! Slot loads `assets/{snes_cart,nes_cart,psx_disc}.png` and their `_gloss.png` overlays, and
+//! `assets/console_*_{dark,light}.png`, never the SVGs. The console SVGs come from
+//! `tools/console_bands.py`. With a preview directory, each is also written there at 2x.
 
 use std::fs::File;
 use std::io::BufWriter;
@@ -19,12 +20,33 @@ const ART: [(&str, &str, u32, u32); 6] = [
     ("psx_disc_gloss", "psx_disc_gloss.svg", 320, 320),
 ];
 
+const CONSOLES: [(&str, u32, u32); 14] = [
+    ("snes_back", 720, 58),
+    ("snes_back_open", 720, 58),
+    ("snes_front", 720, 58),
+    ("snes_plugged", 720, 58),
+    ("snes_flaps", 276, 14),
+    ("nes_band", 720, 58),
+    ("nes_base", 720, 154),
+    ("nes_frame", 720, 154),
+    ("nes_door", 320, 112),
+    ("psx_band", 720, 58),
+    ("psx_base", 720, 214),
+    ("psx_lid", 356, 180),
+    ("psx_lid_under", 356, 180),
+    ("psx_shadow", 340, 170),
+];
+
 fn main() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let svgs = root.join("assets");
     let out = root.join("../../assets");
     let preview = std::env::args().nth(1).map(PathBuf::from);
-    for (name, svg, w, h) in ART {
+    let art = ART.iter().map(|&(n, s, w, h)| (n.to_string(), s.to_string(), w, h));
+    let consoles = CONSOLES.iter().flat_map(|&(n, w, h)| {
+        ["dark", "light"].map(|t| (format!("console_{n}_{t}"), format!("console_{n}_{t}.svg"), w, h))
+    });
+    for (name, svg, w, h) in art.chain(consoles) {
         let text = std::fs::read_to_string(svgs.join(svg)).unwrap();
         write_png(&out.join(format!("{name}.png")), &render(&text, w, h), w, h);
         println!("{name}.png {w}x{h}");
