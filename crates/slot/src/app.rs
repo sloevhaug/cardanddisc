@@ -3591,6 +3591,12 @@ impl App {
         }
     }
 
+    pub fn set_console_cart_shadows(&mut self, snes: TexId, nes: TexId, psx: TexId) {
+        for (_, shelf) in &mut self.shelves {
+            shelf.set_console_shadows(snes, nes, psx);
+        }
+    }
+
     pub fn set_cart_backing(&mut self, face: TexId) {
         for (_, shelf) in &mut self.shelves {
             shelf.set_backing(face);

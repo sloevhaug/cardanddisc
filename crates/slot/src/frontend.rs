@@ -788,6 +788,15 @@ impl Frontend {
         let rounded = gb_cart_shadow(GbShell::Rounded);
         let rounded = compositor.create_texture(rounded.w, rounded.h, &rounded.rgba);
         self.session.app_mut().set_gb_cart_shadows(notched, rounded);
+        let [snes, nes, psx] = [
+            slot_ui::snes_cart_shadow(),
+            slot_ui::nes_cart_shadow(),
+            slot_ui::psx_disc_shadow(),
+        ]
+        .map(|s| compositor.create_texture(s.w, s.h, &s.rgba));
+        self.session
+            .app_mut()
+            .set_console_cart_shadows(snes, nes, psx);
         let board = slot_ui::cart_backing(None);
         let board = compositor.create_texture(board.w, board.h, &board.rgba);
         self.session.app_mut().set_cart_backing(board);

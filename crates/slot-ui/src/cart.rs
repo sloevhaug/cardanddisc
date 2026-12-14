@@ -6,7 +6,9 @@ use crate::art;
 use crate::bitmaps::{self, Mould};
 use crate::board::{BOARD_H, BOARD_W};
 use crate::shell::{shell_for, Finish, Shell};
-use crate::silhouette::{cart_mask, gb_cart_mask, GbShell};
+use crate::silhouette::{
+    cart_mask, disc_mask, disc_print_mask, gb_cart_mask, nes_cart_mask, snes_cart_mask, GbShell,
+};
 use crate::text;
 
 pub const CART_W: u32 = 360;
@@ -33,6 +35,48 @@ pub const LABEL_X: u32 = label_panel(CART_W, CART_H).0;
 pub const LABEL_Y: u32 = label_panel(CART_W, CART_H).1;
 pub const LABEL_W: u32 = label_panel(CART_W, CART_H).2 - LABEL_X;
 pub const LABEL_H: u32 = label_panel(CART_W, CART_H).3 - LABEL_Y;
+
+/// The SNES cart, as drawn in `assets/snes_cart.svg`: 360x245, a recessed label well across the
+/// upper middle and the connector lip below.
+pub const SNES_CART_W: u32 = bitmaps::SNES_CART_W;
+pub const SNES_CART_H: u32 = bitmaps::SNES_CART_H;
+pub const SNES_LABEL_X: u32 = 34;
+pub const SNES_LABEL_Y: u32 = 46;
+pub const SNES_LABEL_W: u32 = 292;
+pub const SNES_LABEL_H: u32 = 132;
+
+/// The NES cart, as drawn in `assets/nes_cart.svg`: 300x333, ridges top left, the label well, and the
+/// thumb recess with its arrow below.
+pub const NES_CART_W: u32 = bitmaps::NES_CART_W;
+pub const NES_CART_H: u32 = bitmaps::NES_CART_H;
+pub const NES_LABEL_X: u32 = 28;
+pub const NES_LABEL_Y: u32 = 72;
+pub const NES_LABEL_W: u32 = 244;
+pub const NES_LABEL_H: u32 = 174;
+
+/// A disc is a square texture, `DISC_SIZE` wide, with transparent corners and centre hole, so it can
+/// be drawn turning. Radii are in texture pixels from `DISC_CENTRE` (both axes). The rim ends at
+/// `DISC_OUTER_R`, label art shows between `DISC_PRINT_INNER_R` and `DISC_PRINT_OUTER_R`, the clear
+/// hub runs from the hole out to `DISC_HUB_R`.
+pub const DISC_SIZE: u32 = bitmaps::PSX_DISC_SIZE;
+pub const DISC_CENTRE: f32 = DISC_SIZE as f32 / 2.0;
+pub const DISC_OUTER_R: f32 = 159.0;
+pub const DISC_PRINT_OUTER_R: f32 = 156.0;
+pub const DISC_PRINT_INNER_R: f32 = 56.0;
+pub const DISC_HUB_R: f32 = 54.0;
+pub const DISC_HOLE_R: f32 = 19.0;
+
+/// A disc's label art is covered over the whole square and cut to the printable ring, so its label
+/// box is the full texture. Without art the title is written on the plain surface in this box, in the
+/// upper half where the hub cannot cut through it.
+pub const DISC_LABEL_X: u32 = 0;
+pub const DISC_LABEL_Y: u32 = 0;
+pub const DISC_LABEL_W: u32 = DISC_SIZE;
+pub const DISC_LABEL_H: u32 = DISC_SIZE;
+pub const DISC_TITLE_X: u32 = 58;
+pub const DISC_TITLE_Y: u32 = 30;
+pub const DISC_TITLE_W: u32 = 204;
+pub const DISC_TITLE_H: u32 = 74;
 
 pub const GB_LABEL_X: u32 = 44;
 pub const GB_LABEL_Y: u32 = 95;
@@ -61,6 +105,9 @@ struct Spec {
     w: u32,
     h: u32,
     label: (u32, u32, u32, u32),
+    title: (u32, u32, u32, u32),
+    ring: Option<&'static [u8]>,
+    over: Option<&'static [u8]>,
     mask: &'static [u8],
     mould: Mould,
     paint: &'static [u8],
@@ -69,6 +116,9 @@ struct Spec {
 enum Shape {
     Gba,
     Gb(GbShell),
+    Snes,
+    Nes,
+    Disc,
     #[cfg(feature = "nds")]
     Ds,
 }
@@ -86,10 +136,9 @@ const DS_LABEL: (u32, u32, u32, u32) = (DS_LABEL_X, DS_LABEL_Y, DS_LABEL_W, DS_L
 
 pub fn folder_gb_shell(cart: &Cart) -> Option<GbShell> {
     match cart.platform {
-        Platform::Gba | Platform::Gbav | Platform::Snes => None,
+        Platform::Gba | Platform::Gbav | Platform::Snes | Platform::Nes | Platform::Psx => None,
         #[cfg(feature = "nds")]
         Platform::Nds => None,
-        Platform::Nes | Platform::Psx => Some(GbShell::Notched),
         Platform::Gb | Platform::Gbc => Some(match cart.shell.map(|c| c.outline) {
             Some(Outline::Notched) => GbShell::Notched,
             Some(Outline::Rounded) => GbShell::Rounded,
@@ -112,10 +161,11 @@ pub fn shelf_shape(cart: &Cart) -> (Option<GbShell>, bool) {
     let shell = crate::shell::indexed_shell(cart);
     let outline = cart.shell.map(|c| c.outline);
     let shape = match (cart.platform, outline) {
-        (Platform::Gba | Platform::Gbav | Platform::Snes, _) => None,
+        (Platform::Gba | Platform::Gbav | Platform::Snes | Platform::Nes | Platform::Psx, _) => {
+            None
+        }
         #[cfg(feature = "nds")]
         (Platform::Nds, _) => None,
-        (Platform::Nes | Platform::Psx, _) => Some(GbShell::Notched),
         (_, Some(Outline::Notched)) => Some(GbShell::Notched),
         (_, Some(Outline::Rounded)) => Some(GbShell::Rounded),
         _ => match slot_store::header_index::peek_gb_header(&cart.rom).flatten() {
@@ -129,10 +179,9 @@ pub fn shelf_shape(cart: &Cart) -> (Option<GbShell>, bool) {
 
 pub fn gb_shell_of(cart: &Cart) -> Option<GbShell> {
     match cart.platform {
-        Platform::Gba | Platform::Gbav | Platform::Snes => None,
+        Platform::Gba | Platform::Gbav | Platform::Snes | Platform::Nes | Platform::Psx => None,
         #[cfg(feature = "nds")]
         Platform::Nds => None,
-        Platform::Nes | Platform::Psx => Some(GbShell::Notched),
         Platform::Gb | Platform::Gbc => Some(match cart.shell.map(|c| c.outline) {
             Some(Outline::Notched) => GbShell::Notched,
             Some(Outline::Rounded) => GbShell::Rounded,
@@ -144,28 +193,31 @@ pub fn gb_shell_of(cart: &Cart) -> Option<GbShell> {
     }
 }
 
-pub fn label_rect(shell: Option<GbShell>) -> (f32, f32, f32, f32) {
-    let s = spec(match shell {
-        None => Shape::Gba,
-        Some(shell) => Shape::Gb(shell),
-    });
-    let (x, y, w, h) = s.label;
-    (
-        x as f32 / s.w as f32,
-        y as f32 / s.h as f32,
-        w as f32 / s.w as f32,
-        h as f32 / s.h as f32,
-    )
+/// Where the favourite heart hangs: the top right corner of the label box, as fractions of the
+/// cart's width and height. A disc has no such corner, so it is the point on the print ring at
+/// two o'clock, which keeps the whole heart on the disc.
+pub fn badge_corner(cart: &Cart) -> (f32, f32) {
+    if cart.platform == Platform::Psx {
+        let at = DISC_PRINT_OUTER_R * 0.86 / DISC_SIZE as f32;
+        let corner = std::f32::consts::FRAC_1_SQRT_2 * at;
+        return (0.5 + corner, 0.5 - corner);
+    }
+    let s = spec(shape_of(cart));
+    let (x, y, w, _) = s.label;
+    ((x + w) as f32 / s.w as f32, y as f32 / s.h as f32)
 }
 
 fn shape_of(cart: &Cart) -> Shape {
-    #[cfg(feature = "nds")]
-    if cart.platform == Platform::Nds {
-        return Shape::Ds;
-    }
-    match gb_shell_of(cart) {
-        None => Shape::Gba,
-        Some(shell) => Shape::Gb(shell),
+    match cart.platform {
+        Platform::Snes => Shape::Snes,
+        Platform::Nes => Shape::Nes,
+        Platform::Psx => Shape::Disc,
+        #[cfg(feature = "nds")]
+        Platform::Nds => Shape::Ds,
+        Platform::Gba | Platform::Gbav | Platform::Gb | Platform::Gbc => match gb_shell_of(cart) {
+            None => Shape::Gba,
+            Some(shell) => Shape::Gb(shell),
+        },
     }
 }
 
@@ -175,6 +227,9 @@ fn spec(shape: Shape) -> Spec {
             w: CART_W,
             h: CART_H,
             label: (LABEL_X, LABEL_Y, LABEL_W, LABEL_H),
+            title: (LABEL_X, LABEL_Y, LABEL_W, LABEL_H),
+            ring: None,
+            over: None,
             mask: cart_mask(),
             mould: Mould::Gba,
             paint: bitmaps::gba_cart(),
@@ -186,6 +241,12 @@ fn spec(shape: Shape) -> Spec {
                 GbShell::Notched => (GB_LABEL_X, GB_LABEL_Y, GB_LABEL_W, GB_LABEL_H),
                 GbShell::Rounded => (GBC_LABEL_X, GBC_LABEL_Y, GBC_LABEL_W, GBC_LABEL_H),
             },
+            title: match shell {
+                GbShell::Notched => (GB_LABEL_X, GB_LABEL_Y, GB_LABEL_W, GB_LABEL_H),
+                GbShell::Rounded => (GBC_LABEL_X, GBC_LABEL_Y, GBC_LABEL_W, GBC_LABEL_H),
+            },
+            ring: None,
+            over: None,
             mask: gb_cart_mask(shell),
             mould: match shell {
                 GbShell::Notched => Mould::Notched,
@@ -201,9 +262,45 @@ fn spec(shape: Shape) -> Spec {
             w: bitmaps::DS_CART_W,
             h: bitmaps::DS_CART_H,
             label: DS_LABEL,
+            title: DS_LABEL,
+            ring: None,
+            over: None,
             mask: bitmaps::ds_cart_mask(),
             mould: Mould::Ds,
             paint: bitmaps::ds_cart(),
+        },
+        Shape::Snes => Spec {
+            w: SNES_CART_W,
+            h: SNES_CART_H,
+            label: (SNES_LABEL_X, SNES_LABEL_Y, SNES_LABEL_W, SNES_LABEL_H),
+            title: (SNES_LABEL_X, SNES_LABEL_Y, SNES_LABEL_W, SNES_LABEL_H),
+            ring: None,
+            over: Some(bitmaps::snes_cart_gloss()),
+            mask: snes_cart_mask(),
+            mould: Mould::Snes,
+            paint: bitmaps::snes_cart(),
+        },
+        Shape::Nes => Spec {
+            w: NES_CART_W,
+            h: NES_CART_H,
+            label: (NES_LABEL_X, NES_LABEL_Y, NES_LABEL_W, NES_LABEL_H),
+            title: (NES_LABEL_X, NES_LABEL_Y, NES_LABEL_W, NES_LABEL_H),
+            ring: None,
+            over: Some(bitmaps::nes_cart_gloss()),
+            mask: nes_cart_mask(),
+            mould: Mould::Nes,
+            paint: bitmaps::nes_cart(),
+        },
+        Shape::Disc => Spec {
+            w: DISC_SIZE,
+            h: DISC_SIZE,
+            label: (DISC_LABEL_X, DISC_LABEL_Y, DISC_LABEL_W, DISC_LABEL_H),
+            title: (DISC_TITLE_X, DISC_TITLE_Y, DISC_TITLE_W, DISC_TITLE_H),
+            ring: Some(disc_print_mask()),
+            over: Some(bitmaps::psx_disc_gloss()),
+            mask: disc_mask(),
+            mould: Mould::Disc,
+            paint: bitmaps::psx_disc(),
         },
     }
 }
@@ -226,10 +323,13 @@ pub fn seated_box(platform: Platform) -> (u32, u32) {
 
 pub fn cart_box(platform: Platform) -> (u32, u32) {
     let s = spec(match platform {
-        Platform::Gba | Platform::Gbav | Platform::Snes => Shape::Gba,
+        Platform::Gba | Platform::Gbav => Shape::Gba,
+        Platform::Snes => Shape::Snes,
+        Platform::Nes => Shape::Nes,
+        Platform::Psx => Shape::Disc,
         #[cfg(feature = "nds")]
         Platform::Nds => Shape::Ds,
-        Platform::Gb | Platform::Gbc | Platform::Nes | Platform::Psx => Shape::Gb(GbShell::Notched),
+        Platform::Gb | Platform::Gbc => Shape::Gb(GbShell::Notched),
     });
     (s.w, s.h)
 }
@@ -240,6 +340,18 @@ pub fn cart_shadow() -> CartFace {
 
 pub fn gb_cart_shadow(shell: GbShell) -> CartFace {
     shadow(GB_CART_W, GB_CART_H, gb_cart_mask(shell))
+}
+
+pub fn snes_cart_shadow() -> CartFace {
+    shadow(SNES_CART_W, SNES_CART_H, snes_cart_mask())
+}
+
+pub fn nes_cart_shadow() -> CartFace {
+    shadow(NES_CART_W, NES_CART_H, nes_cart_mask())
+}
+
+pub fn psx_disc_shadow() -> CartFace {
+    shadow(DISC_SIZE, DISC_SIZE, disc_mask())
 }
 
 fn shadow(w: u32, h: u32, mask: &[u8]) -> CartFace {
@@ -331,7 +443,7 @@ pub fn label_size(cart: &Cart) -> (u32, u32) {
 pub fn bare_face(cart: &Cart) -> CartFace {
     let s = spec(shape_of(cart));
     let mut face = shell_face_of(&s, &shell_for(cart), true);
-    clip_to_silhouette(&s, &mut face);
+    finish(&s, &mut face);
     face
 }
 
@@ -342,7 +454,7 @@ pub fn text_label(cart: &Cart, colour: [u8; 3]) -> Vec<u8> {
 fn hand_parts(s: &Spec, cart: &Cart) -> Option<(CartFace, crate::hand::Written)> {
     let font = crate::hand::hand_font()?;
     let face = shell_face_of(s, &shell_for(cart), true);
-    let (lx, ly, lw, lh) = s.label;
+    let (lx, ly, lw, lh) = s.title;
     let c = (((ly + lh / 2) * s.w + lx + lw / 2) * 4) as usize;
     let recess = [face.rgba[c], face.rgba[c + 1], face.rgba[c + 2]];
     let written = font.write(&label_text(cart), &cart.tags, &cart.stem, lw, lh, recess);
@@ -363,7 +475,7 @@ fn handwritten(s: &Spec, cart: &Cart) -> Option<CartFace> {
     }
     let (mut face, written) = hand_parts(s, cart)?;
     paste_ink(s, &mut face, written.colour, &written.ink);
-    clip_to_silhouette(s, &mut face);
+    finish(s, &mut face);
     Some(face)
 }
 
@@ -390,7 +502,7 @@ pub fn hand_reveal(cart: &Cart, frames: u32) -> Option<HandReveal> {
         return None;
     }
     let (mut blank, written) = hand_parts(&s, cart)?;
-    clip_to_silhouette(&s, &mut blank);
+    finish(&s, &mut blank);
     let frames = crate::hand::reveal(&written, frames)
         .into_iter()
         .map(|(cov, pen)| (ink_rgba(written.colour, &cov), pen))
@@ -422,11 +534,19 @@ pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
         }
     };
     paste_label(&s, &mut face, &label);
-    clip_to_silhouette(&s, &mut face);
+    finish(&s, &mut face);
     face
 }
 
-fn clip_to_silhouette(s: &Spec, face: &mut CartFace) {
+fn finish(s: &Spec, face: &mut CartFace) {
+    if let Some(over) = s.over {
+        for (px, top) in face.rgba.chunks_exact_mut(4).zip(over.chunks_exact(4)) {
+            let a = u32::from(top[3]);
+            for c in 0..3 {
+                px[c] = ((u32::from(top[c]) * a + u32::from(px[c]) * (255 - a) + 127) / 255) as u8;
+            }
+        }
+    }
     for (px, cover) in face.rgba.chunks_exact_mut(4).zip(s.mask) {
         px[3] = ((px[3] as u32 * *cover as u32 + 127) / 255) as u8;
     }
@@ -482,6 +602,9 @@ pub fn neutral_shell(mould: Mould, clear: bool) -> Vec<u8> {
         Mould::Gba => Shape::Gba,
         Mould::Notched => Shape::Gb(GbShell::Notched),
         Mould::Rounded => Shape::Gb(GbShell::Rounded),
+        Mould::Snes | Mould::Nes | Mould::Disc => {
+            return bitmaps::shell_asset(mould, clear).to_vec()
+        }
         #[cfg(feature = "nds")]
         Mould::Ds => Shape::Ds,
     };
@@ -527,7 +650,7 @@ pub fn neutral_shell(mould: Mould, clear: bool) -> Vec<u8> {
         w: s.w,
         h: s.h,
     };
-    clip_to_silhouette(&s, &mut face);
+    finish(&s, &mut face);
     dress(&s, &mut face.rgba);
     face.rgba
 }
@@ -547,6 +670,7 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         Mould::Gba => "GAME BOY ADVANCE",
         Mould::Notched => "GAME BOY",
         Mould::Rounded => "GAME BOY COLOR",
+        Mould::Snes | Mould::Nes | Mould::Disc => return,
         #[cfg(feature = "nds")]
         Mould::Ds => "NINTENDO DS",
     };
@@ -648,7 +772,7 @@ fn shell_face_of(s: &Spec, shell: &Shell, bare: bool) -> CartFace {
         for x in 0..s.w {
             let on_label = !bare && (lx..lx + lw).contains(&x) && (ly..ly + lh).contains(&y);
             let i = ((y * s.w + x) * 4) as usize;
-            if !on_label {
+            if !on_label && tinted(s.mould) {
                 for c in 0..3 {
                     rgba[i + c] = overlay(rgba[i + c], shell.colour[c]);
                 }
@@ -656,7 +780,7 @@ fn shell_face_of(s: &Spec, shell: &Shell, bare: bool) -> CartFace {
             // The asset's own alpha is kept: its transparent corners and sides hold stray RGB
             // (often white), and only the alpha stops that being drawn.
             let own = u32::from(rgba[i + 3]);
-            rgba[i + 3] = if on_label {
+            rgba[i + 3] = if on_label && tinted(s.mould) {
                 255
             } else if clear {
                 ((own * u32::from(CLEAR_ALPHA) + 127) / 255) as u8
@@ -688,6 +812,16 @@ fn shell_face_of(s: &Spec, shell: &Shell, bare: bool) -> CartFace {
     }
 }
 
+/// The SNES, NES and disc assets are painted in their final plastic and are never recoloured.
+fn tinted(mould: Mould) -> bool {
+    match mould {
+        Mould::Gba | Mould::Notched | Mould::Rounded => true,
+        Mould::Snes | Mould::Nes | Mould::Disc => false,
+        #[cfg(feature = "nds")]
+        Mould::Ds => true,
+    }
+}
+
 fn fleck(x: u32, y: u32) -> bool {
     let mut h = x.wrapping_mul(0x9e37_79b9) ^ y.wrapping_mul(0x85eb_ca6b);
     h ^= h >> 15;
@@ -710,7 +844,23 @@ fn generated_label(s: &Spec, title: &str, bg: [u8; 3]) -> Vec<u8> {
     for _ in 0..lw * lh {
         rgba.extend_from_slice(&[bg[0], bg[1], bg[2], 255]);
     }
+    let (tx, ty, tw, th) = s.title;
+    let mut lines = vec![0u8; (tw * th * 4) as usize];
+    for px in lines.chunks_exact_mut(4) {
+        px.copy_from_slice(&[bg[0], bg[1], bg[2], 255]);
+    }
+    write_title(s, &mut lines, title, bg);
+    let (ox, oy) = (tx - s.label.0, ty - s.label.1);
+    for y in 0..th {
+        let from = (y * tw * 4) as usize;
+        let to = (((y + oy) * lw + ox) * 4) as usize;
+        rgba[to..to + (tw * 4) as usize].copy_from_slice(&lines[from..from + (tw * 4) as usize]);
+    }
+    rgba
+}
 
+fn write_title(s: &Spec, rgba: &mut [u8], title: &str, bg: [u8; 3]) {
+    let (_, _, lw, lh) = s.title;
     if let Some(font) = text::label_font() {
         let (max_px, max_h) = match s.mould {
             Mould::Gba => (lh as f32 / (MAX_LINES as f32 * 1.36), f32::INFINITY),
@@ -728,9 +878,8 @@ fn generated_label(s: &Spec, title: &str, bg: [u8; 3]) -> Vec<u8> {
             max_px,
             MIN_PX,
         );
-        text::draw_centred(&mut rgba, lw, lh, &layout, ink(bg));
+        text::draw_centred(rgba, lw, lh, &layout, ink(bg));
     }
-    rgba
 }
 
 #[cfg(feature = "nds")]
@@ -746,6 +895,7 @@ fn banner_label(s: &Spec, cart: &Cart) -> Vec<u8> {
     let icon_room = lh * 3 / 5;
     let top = Spec {
         label: (0, 0, lw, lh - icon_room),
+        title: (0, 0, lw, lh - icon_room),
         ..spec(Shape::Ds)
     };
     let text = generated_label(&top, &title, bg);
@@ -785,8 +935,8 @@ fn ink(bg: [u8; 3]) -> [u8; 3] {
 }
 
 fn paste_ink(s: &Spec, face: &mut CartFace, colour: [u8; 3], coverage: &[u8]) {
-    paste_label(s, face, &ink_rgba(colour, coverage));
-    let (lx, ly, lw, lh) = s.label;
+    paste(s, face, s.title, &ink_rgba(colour, coverage));
+    let (lx, ly, lw, lh) = s.title;
     for y in 0..lh {
         for x in 0..lw {
             let a = coverage[(y * lw + x) as usize] as u32;
@@ -798,15 +948,23 @@ fn paste_ink(s: &Spec, face: &mut CartFace, colour: [u8; 3], coverage: &[u8]) {
 }
 
 fn paste_label(s: &Spec, face: &mut CartFace, label: &[u8]) {
-    let (lx, ly, lw, lh) = s.label;
+    paste(s, face, s.label, label);
+}
+
+fn paste(s: &Spec, face: &mut CartFace, rect: (u32, u32, u32, u32), label: &[u8]) {
+    let (lx, ly, lw, lh) = rect;
     for y in 0..lh {
         for x in 0..lw {
             let src = ((y * lw + x) * 4) as usize;
-            let a = label[src + 3] as u32;
+            let at = ((y + ly) * s.w + x + lx) as usize;
+            let mut a = label[src + 3] as u32;
+            if let Some(ring) = s.ring {
+                a = (a * ring[at] as u32 + 127) / 255;
+            }
             if a == 0 {
                 continue;
             }
-            let d = (((y + ly) * s.w + x + lx) * 4) as usize;
+            let d = at * 4;
             for c in 0..3 {
                 face.rgba[d + c] =
                     ((label[src + c] as u32 * a + face.rgba[d + c] as u32 * (255 - a) + 127) / 255)

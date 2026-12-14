@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="320" height="320" viewBox="0 0 320 320">
+  <!-- Compact disc seen from the label side: printable ring r 56..156, clear hub r 19..54,
+       centre hole r 19 (transparent). The app pastes label art over the printable ring. -->
+  <defs>
+    <linearGradient id="rim" x1="0.15" y1="0.1" x2="0.85" y2="0.9">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#cfd2d8"/>
+      <stop offset="1" stop-color="#8d9199"/>
+    </linearGradient>
+    <linearGradient id="hubedge" x1="0.15" y1="0.1" x2="0.85" y2="0.9">
+      <stop offset="0" stop-color="#6d727b"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+    <radialGradient id="print" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.3" stop-color="#e9e9e7"/>
+      <stop offset="0.7" stop-color="#dedede"/>
+      <stop offset="1" stop-color="#cdced2"/>
+    </radialGradient>
+    <clipPath id="printable"><path clip-rule="evenodd" d="M4 160A156 156 0 1 0 316 160A156 156 0 1 0 4 160ZM104 160A56 56 0 1 0 216 160A56 56 0 1 0 104 160Z"/></clipPath>
+    <filter id="grain" filterUnits="userSpaceOnUse" x="0" y="0" width="320" height="320" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" result="n"/>
+      <feColorMatrix in="n" type="saturate" values="0"/>
+      <feComponentTransfer>
+        <feFuncR type="linear" slope="0.14" intercept="0.92"/>
+        <feFuncG type="linear" slope="0.14" intercept="0.92"/>
+        <feFuncB type="linear" slope="0.14" intercept="0.92"/>
+        <feFuncA type="linear" slope="0" intercept="1"/>
+      </feComponentTransfer>
+    </filter>
+  </defs>
+
+  <path fill-rule="evenodd" fill="url(#print)" d="M4 160A156 156 0 1 0 316 160A156 156 0 1 0 4 160ZM104 160A56 56 0 1 0 216 160A56 56 0 1 0 104 160Z"/>
+  <g clip-path="url(#printable)">
+    <circle cx="160" cy="160" r="60" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="63" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="66" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="69" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="72" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="75" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="78" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="81" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="84" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="87" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="90" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="93" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="96" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="99" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="102" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="105" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="108" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="111" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="114" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="117" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="120" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="123" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="126" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="129" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="132" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="135" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="138" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="141" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="144" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="147" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="150" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/><circle cx="160" cy="160" r="153" fill="none" stroke="#7f858f" stroke-opacity="0.10" stroke-width="0.8"/>
+    <rect width="320" height="320" filter="url(#grain)" style="mix-blend-mode:multiply"/>
+  </g>
+  <path fill-rule="evenodd" fill="url(#rim)" d="M1 160A159 159 0 1 0 319 160A159 159 0 1 0 1 160ZM4 160A156 156 0 1 0 316 160A156 156 0 1 0 4 160Z"/>
+  <path fill-rule="evenodd" fill="#b9bdc4" d="M104 160A56 56 0 1 0 216 160A56 56 0 1 0 104 160ZM106 160A54 54 0 1 0 214 160A54 54 0 1 0 106 160Z"/>
+  <!-- clear hub -->
+  <path fill-rule="evenodd" fill="#dfe6ee" fill-opacity="0.30" d="M106 160A54 54 0 1 0 214 160A54 54 0 1 0 106 160ZM141 160A19 19 0 1 0 179 160A19 19 0 1 0 141 160Z"/>
+  <path fill-rule="evenodd" fill="#ffffff" fill-opacity="0.30" d="M123 160A37 37 0 1 0 197 160A37 37 0 1 0 123 160ZM132 160A28 28 0 1 0 188 160A28 28 0 1 0 132 160Z"/>
+  <path fill-rule="evenodd" fill="#5d636c" fill-opacity="0.35" d="M132 160A28 28 0 1 0 188 160A28 28 0 1 0 132 160ZM133.5 160A26.5 26.5 0 1 0 186.5 160A26.5 26.5 0 1 0 133.5 160Z"/>
+  <path fill-rule="evenodd" fill="#5d636c" fill-opacity="0.30" d="M106 160A54 54 0 1 0 214 160A54 54 0 1 0 106 160ZM107.5 160A52.5 52.5 0 1 0 212.5 160A52.5 52.5 0 1 0 107.5 160Z"/>
+  <path fill-rule="evenodd" fill="url(#hubedge)" fill-opacity="0.75" d="M139 160A21 21 0 1 0 181 160A21 21 0 1 0 139 160ZM141 160A19 19 0 1 0 179 160A19 19 0 1 0 141 160Z"/>
+</svg>
