@@ -55,7 +55,7 @@ so the console layers need not be rendered again.
 - `snes.py`, `nes.py`, `psx.py`: the models. Moving parts take a parameter: `flap` (SNES dust flaps),
   `door_deg` and `tray` (NES), `lid_deg` (PS1).
 - `build.py`: which layers and frames each console renders.
-  - PS1: `body` (body and well), 16 `lid` frames. The disc is drawn between them by the app.
+  - PS1: `body` (body and well), 16 `lid` frames. The case (tray, disc, cover) and the disc are drawn between them by the app.
   - NES: `body`, 3 `tray` frames, `shell`, 12 `door` frames. The cart is drawn between `body`/`tray` and `shell`/`door`.
   - SNES: `body`, 5 `flaps` frames, `front`. The cart is drawn between the flaps and `front`.
 - `pack.py`: crops layers, packs frame sequences into vertical atlases, builds the 720x58 idle strip
@@ -80,3 +80,17 @@ soft studio light, so the app can paste the game's label over it as a plain rect
 - The gloss overlay (recess shadow, edge light, a faint glare) is drawn from the label rectangle in `pack.py`.
 - The SNES cart also gets `console_snes_cart_top.png`, its upper edge seen from straight above. `console_chrome.rs`
   draws it along the face's top edge as the cart goes into the slot, so the cart has thickness.
+
+## PS1 jewel case
+
+`case.py` builds the case from `models/psx_case.glb`'s proportions (142 x 125 mm, ridged black spine strip, clear
+cover with a blank insert) and renders, with a frontal perspective camera (`CAMERA` in `cart_art.rs::psx`):
+
+- `psx_case.png` (+ `psx_case_gloss.png`): the closed case from the front. The shelf sprite; the app pastes the
+  game's label art (or the handwritten title) over the insert rectangle `CASE_LABEL`.
+- `console_psx_tray.png`: the open case without its cover (black tray with hub and ridges), drawn under the disc.
+- `console_psx_case_back.png`: the cover seen from inside, drawn once it has swung past 90 degrees.
+
+There are no cover frames: `console_chrome.rs` rotates the front sprite about the left hinge (`HINGE_Y`) in ten
+perspective-correct column strips. The disc rests at `DISC_AT` in the tray and flies from there to the spindle.
+`python3 -I build.py psx_case && python3 -I pack.py carts` regenerates all of it without re-rendering the consoles.

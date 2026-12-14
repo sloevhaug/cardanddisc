@@ -93,7 +93,7 @@ fn each_console_has_its_own_timing_and_the_handheld_keeps_the_old_one() {
     assert!((total(Platform::Gba) - 0.73).abs() < 1e-3);
     assert!(total(Platform::Snes) > 0.75 && total(Platform::Snes) < 0.9);
     assert!(total(Platform::Nes) > 1.1 && total(Platform::Nes) < 1.3);
-    assert!(total(Platform::Psx) > 1.5 && total(Platform::Psx) < 1.7);
+    assert!(total(Platform::Psx) > 2.0 && total(Platform::Psx) < 2.2);
     assert!(
         total(Platform::Snes) < total(Platform::Nes) && total(Platform::Nes) < total(Platform::Psx)
     );

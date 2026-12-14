@@ -1,11 +1,12 @@
 use slot_store::{Cart, Outline, Platform, ShellChoice, ShellFinish};
 use slot_ui::{
-    badge_corner, bare_face, cart_box, cart_face_with, foot_y, label_size, nes_cart_shadow,
-    psx_disc_shadow, rest_y, snes_cart_shadow, writes_by_hand, Canvas, CartFace, CART_H,
-    DISC_CENTRE, DISC_HOLE_R, DISC_HUB_R, DISC_LABEL_H, DISC_LABEL_W, DISC_OUTER_R,
-    DISC_PRINT_INNER_R, DISC_PRINT_OUTER_R, DISC_SIZE, DISC_TITLE_H, DISC_TITLE_W, DISC_TITLE_X,
-    DISC_TITLE_Y, GB_CART_H, NES_CART_H, NES_CART_W, NES_LABEL_H, NES_LABEL_W, NES_LABEL_X,
-    NES_LABEL_Y, SNES_CART_H, SNES_CART_W, SNES_LABEL_H, SNES_LABEL_W, SNES_LABEL_X, SNES_LABEL_Y,
+    badge_corner, bare_face, cart_box, cart_face_with, disc_face_with, foot_y, label_size,
+    nes_cart_shadow, psx_case_shadow, rest_y, snes_cart_shadow, writes_by_hand, Canvas, CartFace,
+    CART_H, CASE_LABEL_W, CASE_LABEL_X, CASE_LABEL_Y, DISC_CENTRE, DISC_HOLE_R, DISC_HUB_R,
+    DISC_LABEL_H, DISC_LABEL_W, DISC_OUTER_R, DISC_PRINT_INNER_R, DISC_PRINT_OUTER_R, DISC_SIZE,
+    DISC_TITLE_H, DISC_TITLE_W, DISC_TITLE_X, DISC_TITLE_Y, GB_CART_H, NES_CART_H, NES_CART_W,
+    NES_LABEL_H, NES_LABEL_W, NES_LABEL_X, NES_LABEL_Y, SNES_CART_H, SNES_CART_W, SNES_LABEL_H,
+    SNES_LABEL_W, SNES_LABEL_X, SNES_LABEL_Y,
 };
 
 const MAGENTA: [u8; 3] = [0xd0, 0x20, 0xa0];
@@ -50,8 +51,15 @@ fn solid(platform: Platform) -> CartFace {
     cart_face_with(&c, Some(art(w, h, |_, _| MAGENTA)))
 }
 
+fn solid_disc() -> CartFace {
+    let c = cart(Platform::Psx, "Probe");
+    let (w, h) = label_size(&c);
+    disc_face_with(&c, Some(art(w, h, |_, _| MAGENTA)))
+}
+
 fn rect_of(platform: Platform) -> (u32, u32, u32, u32) {
     match platform {
+        Platform::Psx => (CASE_LABEL_X, CASE_LABEL_Y, CASE_LABEL_W, CASE_LABEL_W),
         Platform::Snes => (SNES_LABEL_X, SNES_LABEL_Y, SNES_LABEL_W, SNES_LABEL_H),
         Platform::Nes => (NES_LABEL_X, NES_LABEL_Y, NES_LABEL_W, NES_LABEL_H),
         _ => unreachable!(),
@@ -66,7 +74,7 @@ fn radius(x: u32, y: u32) -> f32 {
 fn the_new_shapes_have_their_real_proportions() {
     assert_eq!(cart_box(Platform::Snes), (360, 216));
     assert_eq!(cart_box(Platform::Nes), (298, 333));
-    assert_eq!(cart_box(Platform::Psx), (320, 320));
+    assert_eq!(cart_box(Platform::Psx), (379, 333));
     let snes = SNES_CART_W as f32 / SNES_CART_H as f32;
     let nes = NES_CART_W as f32 / NES_CART_H as f32;
     assert!((snes - 156.0 / 93.7).abs() < 0.02, "SNES aspect {snes:.3}");
@@ -85,7 +93,7 @@ fn faces_are_the_size_of_their_box() {
 
 #[test]
 fn the_cart_label_is_inside_the_silhouette_and_inside_its_well() {
-    for p in [Platform::Snes, Platform::Nes] {
+    for p in [Platform::Snes, Platform::Nes, Platform::Psx] {
         let face = solid(p);
         let (x, y, w, h) = rect_of(p);
         for (px, py) in [
@@ -156,7 +164,7 @@ fn the_nes_cart_steps_in_at_the_bottom() {
 
 #[test]
 fn the_disc_is_a_square_with_clear_corners_hole_and_hub() {
-    let face = solid(Platform::Psx);
+    let face = solid_disc();
     assert_eq!((face.w, face.h), (DISC_SIZE, DISC_SIZE));
     for (x, y) in [
         (0, 0),
@@ -194,7 +202,7 @@ fn the_disc_radii_nest() {
 
 #[test]
 fn disc_art_shows_in_the_printable_ring_only() {
-    let face = solid(Platform::Psx);
+    let face = solid_disc();
     let mut ring = 0;
     for y in 0..DISC_SIZE {
         for x in 0..DISC_SIZE {
@@ -225,7 +233,7 @@ fn a_wide_label_is_covered_over_the_whole_disc_square() {
         1 => [0xff, 0xff, 0xff],
         _ => [0x00, 0x00, 0xff],
     });
-    let face = cart_face_with(&c, Some(stripes));
+    let face = disc_face_with(&c, Some(stripes));
     let mid = DISC_SIZE / 2;
     let [r, g, b, _] = at(&face, mid, mid - 100);
     assert!(
@@ -317,10 +325,7 @@ fn an_unlabelled_game_is_lettered_inside_its_title_box_only() {
         let face = cart_face_with(&c, None);
         let bare = bare_face(&c);
         assert_eq!((face.w, face.h), (bare.w, bare.h));
-        let (tx, ty, tw, th) = match p {
-            Platform::Psx => (DISC_TITLE_X, DISC_TITLE_Y, DISC_TITLE_W, DISC_TITLE_H),
-            p => rect_of(p),
-        };
+        let (tx, ty, tw, th) = rect_of(p);
         let mut inked = 0;
         for y in 0..face.h {
             for x in 0..face.w {
@@ -354,7 +359,7 @@ fn the_disc_title_box_stays_clear_of_the_hub() {
 
 #[test]
 fn the_heart_hangs_inside_each_shape() {
-    for p in [Platform::Snes, Platform::Nes] {
+    for p in [Platform::Snes, Platform::Nes, Platform::Psx] {
         let c = cart(p, "Probe");
         let (fx, fy) = badge_corner(&c);
         let (w, h) = cart_box(p);
@@ -362,15 +367,6 @@ fn the_heart_hangs_inside_each_shape() {
         assert_eq!((fx * w as f32).round() as u32, x + lw, "{p:?}");
         assert_eq!((fy * h as f32).round() as u32, y, "{p:?}");
     }
-    let (fx, fy) = badge_corner(&cart(Platform::Psx, "Probe"));
-    let (x, y) = (fx * DISC_SIZE as f32, fy * DISC_SIZE as f32);
-    let heart = 2.0 * 24.0;
-    assert!((x - heart - DISC_CENTRE).hypot(y + heart - DISC_CENTRE) < DISC_PRINT_OUTER_R);
-    assert!((x - DISC_CENTRE).hypot(y - DISC_CENTRE) < DISC_PRINT_OUTER_R);
-    assert!(
-        x > DISC_CENTRE && y < DISC_CENTRE,
-        "the heart is at the upper right"
-    );
 }
 
 #[test]
@@ -387,15 +383,10 @@ fn each_shadow_matches_its_silhouette() {
         "the lower corner is clear"
     );
     assert_eq!(at(&nes, NES_CART_W / 2, NES_CART_H / 2)[3], 255);
-    let disc = psx_disc_shadow();
-    assert_eq!((disc.w, disc.h), (DISC_SIZE, DISC_SIZE));
-    assert_eq!(at(&disc, 0, 0)[3], 0, "round: the corner is clear");
-    assert_eq!(
-        at(&disc, DISC_SIZE / 2, DISC_SIZE / 2)[3],
-        0,
-        "the hole is clear"
-    );
-    assert_eq!(at(&disc, DISC_SIZE / 2, DISC_SIZE / 2 - 100)[3], 255);
+    let (cw, ch) = cart_box(Platform::Psx);
+    let case = psx_case_shadow();
+    assert_eq!((case.w, case.h), (cw, ch));
+    assert_eq!(at(&case, cw / 2, ch / 2)[3], 255, "the case is solid");
 }
 
 #[test]
@@ -403,7 +394,7 @@ fn a_snes_cart_sits_on_the_gba_baseline_and_taller_shapes_are_centred() {
     let canvas = Canvas::of((720, 480));
     let gba = foot_y(canvas, CART_H as f32);
     assert_eq!(foot_y(canvas, SNES_CART_H as f32), gba);
-    for h in [NES_CART_H, DISC_SIZE] {
+    for h in [NES_CART_H, cart_box(Platform::Psx).1] {
         let top = rest_y(canvas, h as f32);
         assert!(top >= 0.0 && top + h as f32 <= canvas.h, "{h} does not fit");
         assert!(

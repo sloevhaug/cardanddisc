@@ -8,7 +8,8 @@ use crate::board::{BOARD_H, BOARD_W};
 use crate::cart_art;
 use crate::shell::{shell_for, Finish, Shell};
 use crate::silhouette::{
-    cart_mask, disc_mask, disc_print_mask, gb_cart_mask, nes_cart_mask, snes_cart_mask, GbShell,
+    cart_mask, case_mask, disc_mask, disc_print_mask, gb_cart_mask, nes_cart_mask, snes_cart_mask,
+    GbShell,
 };
 use crate::text;
 
@@ -54,6 +55,15 @@ pub const NES_LABEL_X: u32 = cart_art::nes::CART_LABEL[0];
 pub const NES_LABEL_Y: u32 = cart_art::nes::CART_LABEL[1];
 pub const NES_LABEL_W: u32 = cart_art::nes::CART_LABEL[2];
 pub const NES_LABEL_H: u32 = cart_art::nes::CART_LABEL[3];
+
+/// The PS1 jewel case seen from the front, rendered from the proportions of `models/psx_case.glb`: the black
+/// spine down the left and the 120 mm square insert, which is the label box. The disc comes out of it
+/// on select and is drawn separately (see `DISC_SIZE`).
+pub const PSX_CASE_W: u32 = bitmaps::PSX_CASE_W;
+pub const PSX_CASE_H: u32 = bitmaps::PSX_CASE_H;
+pub const CASE_LABEL_X: u32 = cart_art::psx::CASE_LABEL[0];
+pub const CASE_LABEL_Y: u32 = cart_art::psx::CASE_LABEL[1];
+pub const CASE_LABEL_W: u32 = cart_art::psx::CASE_LABEL[2];
 
 /// A disc is a square texture, `DISC_SIZE` wide, with transparent corners and centre hole, so it can
 /// be drawn turning. Radii are in texture pixels from `DISC_CENTRE` (both axes). The rim ends at
@@ -119,6 +129,7 @@ enum Shape {
     Gb(GbShell),
     Snes,
     Nes,
+    Case,
     Disc,
     #[cfg(feature = "nds")]
     Ds,
@@ -195,14 +206,8 @@ pub fn gb_shell_of(cart: &Cart) -> Option<GbShell> {
 }
 
 /// Where the favourite heart hangs: the top right corner of the label box, as fractions of the
-/// cart's width and height. A disc has no such corner, so it is the point on the print ring at
-/// two o'clock, which keeps the whole heart on the disc.
+/// cart's width and height.
 pub fn badge_corner(cart: &Cart) -> (f32, f32) {
-    if cart.platform == Platform::Psx {
-        let at = DISC_PRINT_OUTER_R * 0.86 / DISC_SIZE as f32;
-        let corner = std::f32::consts::FRAC_1_SQRT_2 * at;
-        return (0.5 + corner, 0.5 - corner);
-    }
     let s = spec(shape_of(cart));
     let (x, y, w, _) = s.label;
     ((x + w) as f32 / s.w as f32, y as f32 / s.h as f32)
@@ -212,7 +217,7 @@ fn shape_of(cart: &Cart) -> Shape {
     match cart.platform {
         Platform::Snes => Shape::Snes,
         Platform::Nes => Shape::Nes,
-        Platform::Psx => Shape::Disc,
+        Platform::Psx => Shape::Case,
         #[cfg(feature = "nds")]
         Platform::Nds => Shape::Ds,
         Platform::Gba | Platform::Gbav | Platform::Gb | Platform::Gbc => match gb_shell_of(cart) {
@@ -292,6 +297,17 @@ fn spec(shape: Shape) -> Spec {
             mould: Mould::Nes,
             paint: bitmaps::nes_cart(),
         },
+        Shape::Case => Spec {
+            w: PSX_CASE_W,
+            h: PSX_CASE_H,
+            label: (CASE_LABEL_X, CASE_LABEL_Y, CASE_LABEL_W, CASE_LABEL_W),
+            title: (CASE_LABEL_X, CASE_LABEL_Y, CASE_LABEL_W, CASE_LABEL_W),
+            ring: None,
+            over: Some(bitmaps::psx_case_gloss()),
+            mask: case_mask(),
+            mould: Mould::Case,
+            paint: bitmaps::psx_case(),
+        },
         Shape::Disc => Spec {
             w: DISC_SIZE,
             h: DISC_SIZE,
@@ -327,7 +343,7 @@ pub fn cart_box(platform: Platform) -> (u32, u32) {
         Platform::Gba | Platform::Gbav => Shape::Gba,
         Platform::Snes => Shape::Snes,
         Platform::Nes => Shape::Nes,
-        Platform::Psx => Shape::Disc,
+        Platform::Psx => Shape::Case,
         #[cfg(feature = "nds")]
         Platform::Nds => Shape::Ds,
         Platform::Gb | Platform::Gbc => Shape::Gb(GbShell::Notched),
@@ -351,8 +367,8 @@ pub fn nes_cart_shadow() -> CartFace {
     shadow(NES_CART_W, NES_CART_H, nes_cart_mask())
 }
 
-pub fn psx_disc_shadow() -> CartFace {
-    shadow(DISC_SIZE, DISC_SIZE, disc_mask())
+pub fn psx_case_shadow() -> CartFace {
+    shadow(PSX_CASE_W, PSX_CASE_H, case_mask())
 }
 
 fn shadow(w: u32, h: u32, mask: &[u8]) -> CartFace {
@@ -518,24 +534,32 @@ pub fn hand_reveal(cart: &Cart, frames: u32) -> Option<HandReveal> {
 }
 
 pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
-    let s = spec(shape_of(cart));
+    face_on(&spec(shape_of(cart)), cart, art)
+}
+
+/// The disc that comes out of a PS1 case: its label is the same art the case's insert shows.
+pub fn disc_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
+    face_on(&spec(Shape::Disc), cart, art)
+}
+
+fn face_on(s: &Spec, cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
     if art.is_none() {
-        if let Some(face) = handwritten(&s, cart) {
+        if let Some(face) = handwritten(s, cart) {
             return face;
         }
     }
-    let mut face = shell_face(&s, &shell_for(cart));
+    let mut face = shell_face(s, &shell_for(cart));
     let label = match art {
         Some(rgba) => rgba,
         #[cfg(feature = "nds")]
-        None if cart.platform == Platform::Nds => banner_label(&s, cart),
+        None if cart.platform == Platform::Nds => banner_label(s, cart),
         None => {
             let title = label_text(cart);
-            generated_label(&s, &title, label_colour(&title))
+            generated_label(s, &title, label_colour(&title))
         }
     };
-    paste_label(&s, &mut face, &label);
-    finish(&s, &mut face);
+    paste_label(s, &mut face, &label);
+    finish(s, &mut face);
     face
 }
 
@@ -603,7 +627,7 @@ pub fn neutral_shell(mould: Mould, clear: bool) -> Vec<u8> {
         Mould::Gba => Shape::Gba,
         Mould::Notched => Shape::Gb(GbShell::Notched),
         Mould::Rounded => Shape::Gb(GbShell::Rounded),
-        Mould::Snes | Mould::Nes | Mould::Disc => {
+        Mould::Snes | Mould::Nes | Mould::Case | Mould::Disc => {
             return bitmaps::shell_asset(mould, clear).to_vec()
         }
         #[cfg(feature = "nds")]
@@ -671,7 +695,7 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         Mould::Gba => "GAME BOY ADVANCE",
         Mould::Notched => "GAME BOY",
         Mould::Rounded => "GAME BOY COLOR",
-        Mould::Snes | Mould::Nes | Mould::Disc => return,
+        Mould::Snes | Mould::Nes | Mould::Case | Mould::Disc => return,
         #[cfg(feature = "nds")]
         Mould::Ds => "NINTENDO DS",
     };
@@ -817,7 +841,7 @@ fn shell_face_of(s: &Spec, shell: &Shell, bare: bool) -> CartFace {
 fn tinted(mould: Mould) -> bool {
     match mould {
         Mould::Gba | Mould::Notched | Mould::Rounded => true,
-        Mould::Snes | Mould::Nes | Mould::Disc => false,
+        Mould::Snes | Mould::Nes | Mould::Case | Mould::Disc => false,
         #[cfg(feature = "nds")]
         Mould::Ds => true,
     }

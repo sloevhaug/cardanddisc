@@ -8256,6 +8256,7 @@ impl App {
             return ConsoleChrome {
                 cart,
                 face,
+                disc: self.shelf().disc(stem),
                 behind: self.shelf().behind(stem),
                 rest,
                 scale,
@@ -9692,6 +9693,7 @@ impl App {
             return ConsoleChrome {
                 cart,
                 face,
+                disc: self.shelf().disc(stem),
                 behind: self.shelf().behind(stem),
                 rest,
                 scale,

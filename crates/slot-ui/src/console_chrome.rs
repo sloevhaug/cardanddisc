@@ -3,7 +3,7 @@ use slot_store::{Cart, Platform};
 
 use crate::bitmaps::{ConsoleArt, SLOT_W};
 use crate::cart::{cart_box, label_colour, label_text};
-use crate::cart_art;
+use crate::cart_art::{self, psx as case};
 use crate::console_art::{nes, psx, snes};
 use crate::console_cam::{Point3, Sprite};
 use crate::icon::icon_box;
@@ -189,17 +189,23 @@ pub fn nes_pose(seat: f32, eject: bool) -> NesPose {
     }
 }
 
-pub const PSX_SNAP_AT: f32 = 0.50;
-pub const PSX_SPIN_AT: f32 = 0.54;
-pub const PSX_THUNK_AT: f32 = 0.90;
-pub const PSX_EJECT_LIFT_AT: f32 = 0.42;
-pub const PSX_EJECT_SPIN_AT: f32 = 0.12;
-pub const PSX_EJECT_THUNK_AT: f32 = 0.90;
+pub const PSX_SNAP_AT: f32 = 0.65;
+pub const PSX_SPIN_AT: f32 = 0.69;
+pub const PSX_THUNK_AT: f32 = 0.92;
+pub const PSX_EJECT_LIFT_AT: f32 = 0.36;
+pub const PSX_EJECT_SPIN_AT: f32 = 0.10;
+pub const PSX_EJECT_THUNK_AT: f32 = 0.80;
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct PsxPose {
     pub rise: f32,
     pub lid: f32,
+    /// The case: how far it has moved from the shelf to the hero spot, how far its cover is open, how
+    /// far the disc has come up out of the tray, and how far the case has slipped away.
+    pub hero: f32,
+    pub open: f32,
+    pub lift: f32,
+    pub away: f32,
     pub fly: f32,
     pub lower: f32,
     pub press: f32,
@@ -230,24 +236,32 @@ pub fn psx_pose(seat: f32, eject: bool) -> PsxPose {
         let slow = 1.0 - ease(span(e, from, to));
         let travelled = travelled_at(from, to, e);
         let rest = PSX_EJECT_TURNS * travelled_at(from, to, to);
-        let squared = (rest.ceil() - rest) * ease(span(e, to, 0.86));
+        let squared = (rest.ceil() - rest) * ease(span(e, to, 0.60));
         return PsxPose {
-            rise: ease_out(span(e, 0.0, 0.20)) * (1.0 - ease(span(e, 0.90, 1.0))),
-            lid: ease(span(e, 0.02, 0.20)) * (1.0 - ease_in(span(e, 0.76, PSX_EJECT_THUNK_AT))),
-            fly: ease(1.0 - span(e, 0.52, 0.86)),
-            lower: 1.0 - ease_out(span(e, PSX_EJECT_LIFT_AT, 0.52)),
+            rise: ease_out(span(e, 0.0, 0.16)) * (1.0 - ease(span(e, PSX_EJECT_THUNK_AT, 1.0))),
+            lid: ease(span(e, 0.02, 0.16)) * (1.0 - ease_in(span(e, 0.64, PSX_EJECT_THUNK_AT))),
+            hero: 1.0 - ease(span(e, 0.88, 1.0)),
+            open: 1.0 - ease(span(e, 0.74, 0.88)),
+            lift: 1.0 - ease_in(span(e, 0.64, 0.72)),
+            away: 1.0 - ease(span(e, 0.28, 0.50)),
+            fly: ease(1.0 - span(e, 0.44, 0.64)),
+            lower: 1.0 - ease_out(span(e, PSX_EJECT_LIFT_AT, 0.44)),
             press: 0.0,
             turns: PSX_EJECT_TURNS * travelled + squared,
             speed: slow,
         };
     }
     let (turns, u) = spun_up(s);
-    let landed = span(s, PSX_SNAP_AT, 0.58);
+    let landed = span(s, PSX_SNAP_AT, PSX_SNAP_AT + 0.08);
     PsxPose {
-        rise: ease_out(span(s, 0.0, 0.20)) * (1.0 - ease(span(s, 0.90, 1.0))),
-        lid: ease(span(s, 0.0, 0.18)) * (1.0 - ease_in(span(s, 0.72, PSX_THUNK_AT))),
-        fly: ease(span(s, 0.16, 0.38)),
-        lower: ease_in(span(s, 0.38, PSX_SNAP_AT)),
+        rise: ease_out(span(s, 0.0, 0.16)) * (1.0 - ease(span(s, PSX_THUNK_AT, 1.0))),
+        lid: ease(span(s, 0.04, 0.18)) * (1.0 - ease_in(span(s, 0.76, PSX_THUNK_AT))),
+        hero: ease(span(s, 0.0, 0.14)),
+        open: ease(span(s, 0.10, 0.30)),
+        lift: ease(span(s, 0.32, 0.40)),
+        away: ease(span(s, 0.36, 0.58)),
+        fly: ease(span(s, 0.38, 0.56)),
+        lower: ease_in(span(s, 0.56, PSX_SNAP_AT)),
         press: (std::f32::consts::PI * landed).sin() * (1.0 - landed),
         turns,
         speed: ease(u),
@@ -276,9 +290,14 @@ const NES_DOOR_BEHIND_DEG: f32 = 50.0;
 const NES_STRIPS: usize = 10;
 
 const PSX_DISC_R: f32 = 60.0;
+const PSX_HERO_SCALE: f32 = 0.68;
+const PSX_HERO_AT: [f32; 2] = [205.0, 14.0];
+const PSX_AWAY: [f32; 2] = [-130.0, -40.0];
+const PSX_LIFT_MM: f32 = 26.0;
+const PSX_COVER_DEG: f32 = 118.0;
 const PSX_HOVER: Point3 = [-34.0, 26.0, 64.0];
 const PSX_LID_BEHIND: f32 = 78.0;
-const PSX_SPIN_TURNS: f32 = 8.1;
+const PSX_SPIN_TURNS: f32 = 13.0;
 const PSX_SPIN_RAMP: f32 = 0.2;
 const PSX_EJECT_TURNS: f32 = 6.0;
 const PSX_STRIPS: usize = 10;
@@ -302,6 +321,22 @@ impl Stage {
 
     fn corners(&self, c: [[f32; 2]; 4]) -> [[f32; 2]; 4] {
         c.map(|p| self.at(p))
+    }
+}
+
+#[derive(Copy, Clone)]
+struct PsxPlace {
+    tl: [f32; 2],
+    k: f32,
+    alpha: f32,
+}
+
+impl PsxPlace {
+    fn at(&self, p: [f32; 2]) -> [f32; 2] {
+        [
+            self.tl[0] + self.k * (p[0] - case::ORIGIN[0]),
+            self.tl[1] + self.k * (p[1] - case::ORIGIN[1]),
+        ]
     }
 }
 
@@ -339,6 +374,7 @@ fn slices_of(c: [[f32; 2]; 4], strips: usize) -> Vec<([[f32; 2]; 4], [f32; 4])> 
 pub struct ConsoleChrome<'a> {
     pub cart: &'a Cart,
     pub face: Option<TexId>,
+    pub disc: Option<TexId>,
     pub behind: [Option<TexId>; 2],
     pub rest: f32,
     pub scale: f32,
@@ -481,6 +517,15 @@ impl ConsoleChrome<'_> {
             tex,
             alpha,
         });
+    }
+
+    fn disc_strips(&self, parts: Vec<([[f32; 2]; 4], [f32; 4])>, alpha: f32, out: &mut Vec<Draw>) {
+        for (corners, uv) in parts {
+            match self.disc {
+                Some(tex) => push_shape(&Shape::Quad(corners, uv), tex, alpha, out),
+                None => self.layers(Shape::Quad(corners, uv), alpha, out),
+            }
+        }
     }
 
     fn strips(&self, parts: Vec<([[f32; 2]; 4], [f32; 4])>, alpha: f32, out: &mut Vec<Draw>) {
@@ -663,13 +708,107 @@ impl ConsoleChrome<'_> {
         if hero && behind_disc {
             lid(out);
         }
-        self.psx_disc(st, pose, out);
+        let place = self.psx_place(&pose);
+        self.psx_tray(&place, &pose, out);
+        if pose.open * PSX_COVER_DEG < 90.0 {
+            self.psx_disc(st, &place, pose, out);
+            self.psx_cover(&place, &pose, out);
+        } else {
+            self.psx_cover(&place, &pose, out);
+            self.psx_disc(st, &place, pose, out);
+        }
         if hero && !behind_disc {
             lid(out);
         }
     }
 
-    fn psx_disc(&self, st: Stage, pose: PsxPose, out: &mut Vec<Draw>) {
+    fn psx_place(&self, pose: &PsxPose) -> PsxPlace {
+        let [l, t] = self.shelf_corners()[0];
+        let (w, _) = cart_box(self.cart.platform);
+        let s0 = self.shelf_corners()[1][0] - l;
+        let k = lerp(s0 / w as f32, PSX_HERO_SCALE, pose.hero);
+        let tl = mix2([l, t], PSX_HERO_AT, pose.hero);
+        PsxPlace {
+            tl: [
+                tl[0] + PSX_AWAY[0] * pose.away,
+                tl[1] + PSX_AWAY[1] * pose.away,
+            ],
+            k,
+            alpha: 1.0 - pose.away,
+        }
+    }
+
+    fn psx_tray(&self, place: &PsxPlace, pose: &PsxPose, out: &mut Vec<Draw>) {
+        if pose.open <= 0.0 || place.alpha <= 0.0 {
+            return;
+        }
+        let t = &case::TRAY;
+        let c = [
+            [t.x, t.y],
+            [t.x + t.w, t.y],
+            [t.x + t.w, t.y + t.h],
+            [t.x, t.y + t.h],
+        ];
+        out.push(Draw::Quad {
+            corners: c.map(|p| place.at(p)),
+            tex: self.faces.get(ConsoleArt::PsxTray),
+            uv: [0.0, 0.0, 1.0, 1.0],
+            alpha: place.alpha,
+        });
+    }
+
+    fn psx_cover(&self, place: &PsxPlace, pose: &PsxPose, out: &mut Vec<Draw>) {
+        if place.alpha <= 0.0 {
+            return;
+        }
+        let theta = (pose.open * PSX_COVER_DEG).to_radians();
+        let (sin, cos) = theta.sin_cos();
+        let [w, h] = case::CASE_MM;
+        let ry = -case::HINGE_Y;
+        let at = |x: f32, z: f32| {
+            let wx = x * cos + ry * sin;
+            let wy = case::HINGE_Y + (-x * sin + ry * cos);
+            place.at(case::CAMERA.project([wx, wy, z]))
+        };
+        let inside = theta.cos() < 0.0;
+        let strips = (0..PSX_STRIPS).map(|i| {
+            let a = i as f32 / PSX_STRIPS as f32;
+            let b = (i + 1) as f32 / PSX_STRIPS as f32;
+            let (xa, xb) = (a * w, b * w);
+            if inside {
+                (
+                    [at(xb, h), at(xa, h), at(xa, 0.0), at(xb, 0.0)],
+                    [1.0 - b, 0.0, b - a, 1.0],
+                )
+            } else {
+                (
+                    [at(xa, h), at(xb, h), at(xb, 0.0), at(xa, 0.0)],
+                    [a, 0.0, b - a, 1.0],
+                )
+            }
+        });
+        let mut corners = None;
+        for (c, uv) in strips {
+            corners = Some(corners.map_or(c, |k: [[f32; 2]; 4]| [k[0], c[1], c[2], k[3]]));
+            match inside {
+                true => out.push(Draw::Quad {
+                    corners: c,
+                    tex: self.faces.get(ConsoleArt::PsxCaseBack),
+                    uv,
+                    alpha: place.alpha,
+                }),
+                false => self.layers(Shape::Quad(c, uv), place.alpha, out),
+            }
+        }
+        if let Some(c) = corners.filter(|_| !inside) {
+            self.alert_on(Shape::Quad(c, [0.0, 0.0, 1.0, 1.0]), out);
+        }
+    }
+
+    fn psx_disc(&self, st: Stage, place: &PsxPlace, pose: PsxPose, out: &mut Vec<Draw>) {
+        if pose.open <= 0.0 && pose.fly <= 0.0 {
+            return;
+        }
         let cam = &psx::CAMERA;
         let hub = [psx::SPINDLE[0], psx::SPINDLE[1], psx::SEAT_Z];
         let hover = [
@@ -692,9 +831,14 @@ impl ConsoleChrome<'_> {
             lerp(hover[1], hub[1], pose.lower),
             lerp(hover[2], hub[2], pose.lower) - 1.2 * pose.press,
         ];
+        let [dx, dy, dz] = case::DISC_AT;
+        let r = case::DISC_R;
+        let dy = dy - PSX_LIFT_MM * pose.lift;
+        let in_case = [(-r, r), (r, r), (r, -r), (-r, -r)]
+            .map(|(x, z)| place.at(case::CAMERA.project([dx + x, dy, dz + z])));
         let quad = |turn: f32| match pose.fly >= 1.0 {
             true => disc(pos, turn),
-            false => mix_quad(self.shelf_corners(), disc(pos, turn), pose.fly),
+            false => mix_quad(in_case, disc(pos, turn), pose.fly),
         };
         if pose.fly > 0.5 {
             let k = 1.0 - 0.25 * ease(1.0 - pose.lower);
@@ -713,11 +857,14 @@ impl ConsoleChrome<'_> {
         }
         if pose.speed > 0.0 {
             let ghost = quad(spin - 0.55 * pose.speed);
-            self.strips(slices_of(ghost, PSX_STRIPS), 0.22 * pose.speed, out);
+            self.disc_strips(
+                slices_of(ghost, PSX_STRIPS),
+                0.22 * pose.speed * place.alpha,
+                out,
+            );
         }
         let corners = quad(spin);
-        self.strips(slices_of(corners, PSX_STRIPS), 1.0, out);
-        self.alert_on(Shape::Quad(corners, [0.0, 0.0, 1.0, 1.0]), out);
+        self.disc_strips(slices_of(corners, PSX_STRIPS), 1.0, out);
     }
 }
 

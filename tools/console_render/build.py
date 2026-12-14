@@ -1,6 +1,6 @@
 """Render the SNES, NES and PlayStation layers and pack them into the app's assets.
 
-    python3 tools/console_render/build.py [snes] [nes] [psx] [snes_cart] [nes_cart] [--quick] [--pack-only]
+    python3 tools/console_render/build.py [snes] [nes] [psx] [snes_cart] [nes_cart] [psx_case] [--quick] [--pack-only]
 
 Renders go to tools/console_render/.cache (one .npy per layer, premultiplied canvas pixels);
 packing writes assets/console_*.png and crates/slot-ui/src/console_art.rs.
@@ -17,6 +17,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 import cart as cart_mod
+import case as case_mod
 import nes as nes_mod
 import psx as psx_mod
 import snes as snes_mod
@@ -300,12 +301,37 @@ def render_cart(kind):
         json.dump({"label": list(rect), "mm": [float(v) for v in ext]}, f)
 
 
+def render_case():
+    """The PS1 jewel case: shelf face and gloss, the open tray and the inside of the cover, and the camera
+    the app projects the swinging cover with."""
+    r = case_mod.render(SAMPLES)
+    os.makedirs(CACHE, exist_ok=True)
+    for k in ("case", "gloss", "back", "tray"):
+        np.save(os.path.join(CACHE, f"psx_{k}.npy"), r[k].astype(np.float32))
+    with open(os.path.join(CACHE, "psx_case.json"), "w") as f:
+        json.dump(
+            {
+                "label": list(r["label"]),
+                "tray_at": list(r["tray_at"]),
+                "P": r["camera"].tolist(),
+                "origin": list(r["origin"]),
+                "disc": list(r["disc"]),
+                "mm": [case_mod.W, case_mod.H],
+                "disc_r": case_mod.DISC_R,
+                "hinge_y": case_mod.HINGE_Y,
+            },
+            f,
+        )
+
+
 if __name__ == "__main__":
-    want = [a for a in sys.argv[1:] if not a.startswith("--")] or ["snes", "nes", "psx", "snes_cart", "nes_cart"]
+    want = [a for a in sys.argv[1:] if not a.startswith("--")] or ["snes", "nes", "psx", "snes_cart", "nes_cart", "psx_case"]
     if "--pack-only" not in sys.argv:
         for name in want:
             print("rendering", name, flush=True)
-            if name.endswith("_cart"):
+            if name == "psx_case":
+                render_case()
+            elif name.endswith("_cart"):
                 render_cart(name[:-5])
             else:
                 {"snes": render_snes, "nes": render_nes, "psx": render_psx}[name]()

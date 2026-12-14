@@ -32,8 +32,8 @@ const SNES_SEATED_AT: f32 = 0.55;
 const SNES_EJECT_S: f32 = 0.50;
 const NES_SEATED_AT: f32 = 0.95;
 const NES_EJECT_S: f32 = 0.85;
-const PSX_SEATED_AT: f32 = 1.35;
-const PSX_EJECT_S: f32 = 1.10;
+const PSX_SEATED_AT: f32 = 1.85;
+const PSX_EJECT_S: f32 = 1.50;
 const HOLD_S: f32 = INSERT_S - SEATED_AT;
 
 pub const HANDHELD: SeatSpec = SeatSpec {

@@ -13,6 +13,7 @@ pub enum Mould {
     Rounded,
     Snes,
     Nes,
+    Case,
     Disc,
     #[cfg(feature = "nds")]
     Ds,
@@ -26,6 +27,8 @@ pub const SNES_CART_W: u32 = cart_art::snes::CART_SIZE.0;
 pub const SNES_CART_H: u32 = cart_art::snes::CART_SIZE.1;
 pub const NES_CART_W: u32 = cart_art::nes::CART_SIZE.0;
 pub const NES_CART_H: u32 = cart_art::nes::CART_SIZE.1;
+pub const PSX_CASE_W: u32 = cart_art::psx::CASE_SIZE.0;
+pub const PSX_CASE_H: u32 = cart_art::psx::CASE_SIZE.1;
 pub const PSX_DISC_SIZE: u32 = 320;
 pub const BOARD_W: u32 = GBA_CART_W;
 pub const BOARD_H: u32 = GBA_CART_H;
@@ -53,6 +56,8 @@ const SNES_CART_PNG: &[u8] = include_bytes!("../../../assets/snes_cart.png");
 const SNES_GLOSS_PNG: &[u8] = include_bytes!("../../../assets/snes_cart_gloss.png");
 const NES_GLOSS_PNG: &[u8] = include_bytes!("../../../assets/nes_cart_gloss.png");
 const NES_CART_PNG: &[u8] = include_bytes!("../../../assets/nes_cart.png");
+const PSX_CASE_PNG: &[u8] = include_bytes!("../../../assets/psx_case.png");
+const PSX_CASE_GLOSS_PNG: &[u8] = include_bytes!("../../../assets/psx_case_gloss.png");
 const PSX_DISC_PNG: &[u8] = include_bytes!("../../../assets/psx_disc.png");
 const PSX_DISC_GLOSS_PNG: &[u8] = include_bytes!("../../../assets/psx_disc_gloss.png");
 const GBA_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gba_interior.png");
@@ -180,6 +185,18 @@ pub fn nes_cart_gloss() -> &'static [u8] {
 pub fn nes_cart() -> &'static [u8] {
     static P: OnceLock<Vec<u8>> = OnceLock::new();
     load(NES_CART_PNG, NES_CART_W, NES_CART_H, &P)
+}
+
+/// The PS1 jewel case seen from the front: black spine, the blank insert and the clear plastic's edges.
+pub fn psx_case() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(PSX_CASE_PNG, PSX_CASE_W, PSX_CASE_H, &P)
+}
+
+/// The clear plastic's edge highlights and glare, drawn over a case's insert.
+pub fn psx_case_gloss() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(PSX_CASE_GLOSS_PNG, PSX_CASE_W, PSX_CASE_H, &P)
 }
 
 /// A disc from the label side: printable surface, clear hub and a transparent centre hole.
@@ -447,6 +464,7 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
         (Mould::Rounded, false) => (GBC_SHELL_PNG, GB_CART_W, GB_CART_H, &GBC),
         (Mould::Snes, _) => return snes_cart(),
         (Mould::Nes, _) => return nes_cart(),
+        (Mould::Case, _) => return psx_case(),
         (Mould::Disc, _) => return psx_disc(),
         (Mould::Gba, true) => (GBA_CLEAR_PNG, GBA_CART_W, GBA_CART_H, &GBA_CLEAR),
         (Mould::Notched, true) => (GB_CLEAR_PNG, GB_CART_W, GB_CART_H, &GB_CLEAR),
@@ -518,6 +536,8 @@ pub enum ConsoleArt {
     PsxBand,
     PsxBody,
     PsxLid,
+    PsxTray,
+    PsxCaseBack,
     PsxShadow,
     Clear,
 }
@@ -550,7 +570,7 @@ macro_rules! console_same {
 }
 
 impl ConsoleArt {
-    pub const ALL: [ConsoleArt; 15] = [
+    pub const ALL: [ConsoleArt; 17] = [
         ConsoleArt::SnesBand,
         ConsoleArt::SnesBody,
         ConsoleArt::SnesFlaps,
@@ -564,6 +584,8 @@ impl ConsoleArt {
         ConsoleArt::PsxBand,
         ConsoleArt::PsxBody,
         ConsoleArt::PsxLid,
+        ConsoleArt::PsxTray,
+        ConsoleArt::PsxCaseBack,
         ConsoleArt::PsxShadow,
         ConsoleArt::Clear,
     ];
@@ -584,6 +606,8 @@ impl ConsoleArt {
             ConsoleArt::NesDoor => nes::DOOR_SIZE,
             ConsoleArt::PsxBody => psx::BODY_SIZE,
             ConsoleArt::PsxLid => psx::LID_SIZE,
+            ConsoleArt::PsxTray => cart_art::psx::TRAY_SIZE,
+            ConsoleArt::PsxCaseBack => cart_art::psx::BACK_SIZE,
             ConsoleArt::PsxShadow => SHADOW_SIZE,
         }
     }
@@ -603,6 +627,8 @@ impl ConsoleArt {
             ConsoleArt::PsxBand => console_pair!("psx_band"),
             ConsoleArt::PsxBody => console_same!("psx_body"),
             ConsoleArt::PsxLid => console_same!("psx_lid"),
+            ConsoleArt::PsxTray => console_same!("psx_tray"),
+            ConsoleArt::PsxCaseBack => console_same!("psx_case_back"),
             ConsoleArt::PsxShadow => console_same!("psx_shadow"),
             ConsoleArt::Clear => return None,
         })

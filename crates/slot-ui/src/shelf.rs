@@ -327,6 +327,14 @@ impl Shelf {
         [self.interiors.get(i).copied().flatten(), board]
     }
 
+    /// The disc a PS1 case holds, built beside the case's face and kept in the interior slot, which
+    /// the other carts use for the plastic inside a clear shell.
+    pub fn disc(&self, stem: &str) -> Option<TexId> {
+        let i = self.carts.iter().position(|c| c.stem == stem)?;
+        let disc = self.carts[i].platform == Platform::Psx;
+        self.interiors.get(i).copied().flatten().filter(|_| disc)
+    }
+
     pub fn find(&self, stem: &str) -> Option<(&Cart, Option<TexId>)> {
         let i = self.carts.iter().position(|c| c.stem == stem)?;
         Some((&self.carts[i], self.face(i)))

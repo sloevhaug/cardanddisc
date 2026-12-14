@@ -6,6 +6,7 @@ use slot_ui::{
 };
 
 const FACE: TexId = TexId::from_raw(9);
+const DISC: TexId = TexId::from_raw(10);
 
 fn faces() -> ConsoleFaces {
     ConsoleFaces::new(|art| {
@@ -38,6 +39,7 @@ fn draw(platform: Platform, seat: f32, eject: bool) -> Vec<Draw> {
     ConsoleChrome {
         cart: &c,
         face: Some(FACE),
+        disc: Some(DISC),
         behind: [None, None],
         rest: (OUT_W - cart_box(platform).0) as f32 / 2.0,
         scale: 1.0,
@@ -304,13 +306,13 @@ fn the_psx_disc_spins_up_after_it_snaps_and_never_before() {
         last = p.turns;
     }
     assert!(speeds[8] > speeds[0] * 2.0, "the spin did not accelerate");
-    let a = draw(Platform::Psx, 0.60, false);
-    let b = draw(Platform::Psx, 0.62, false);
+    let a = draw(Platform::Psx, 0.80, false);
+    let b = draw(Platform::Psx, 0.82, false);
     let disc = |out: &[Draw]| {
         corners(
             out.iter()
                 .rfind(|d| {
-                    id(d) == Some(FACE) && matches!(d, Draw::Quad { alpha, .. } if *alpha == 1.0)
+                    id(d) == Some(DISC) && matches!(d, Draw::Quad { alpha, .. } if *alpha == 1.0)
                 })
                 .unwrap(),
         )
@@ -321,18 +323,18 @@ fn the_psx_disc_spins_up_after_it_snaps_and_never_before() {
 #[test]
 fn the_psx_disc_is_squashed_flat_over_the_hub_and_the_lid_closes_over_it() {
     let lid = tex(ConsoleArt::PsxLid);
-    let open = draw(Platform::Psx, 0.30, false);
+    let open = draw(Platform::Psx, 0.50, false);
     assert!(
-        first(&open, lid) < first(&open, FACE),
+        first(&open, lid) < first(&open, DISC),
         "an open lid is in front of the disc"
     );
     let shut = draw(Platform::Psx, 0.88, false);
     assert!(
-        last(&shut, lid) > last(&shut, FACE),
+        last(&shut, lid) > last(&shut, DISC),
         "the lid did not close over the disc"
     );
-    let resting = draw(Platform::Psx, 0.70, false);
-    let d = corners(resting.iter().rfind(|d| id(d) == Some(FACE)).unwrap());
+    let resting = draw(Platform::Psx, 0.72, false);
+    let d = corners(resting.iter().rfind(|d| id(d) == Some(DISC)).unwrap());
     let extent = |axis: usize| {
         let v = d.map(|c| c[axis]);
         v.iter().cloned().fold(f32::MIN, f32::max) - v.iter().cloned().fold(f32::MAX, f32::min)
@@ -356,9 +358,9 @@ fn lid_frame(seat: f32) -> Option<f32> {
 
 #[test]
 fn the_psx_lid_swings_from_open_to_closed_through_its_frames() {
-    let open = lid_frame(0.30).expect("an open lid is drawn");
-    let mid = lid_frame(0.80).expect("a closing lid is drawn");
-    let closed = lid_frame(0.915).expect("a closed lid is drawn");
+    let open = lid_frame(0.50).expect("an open lid is drawn");
+    let mid = lid_frame(0.84).expect("a closing lid is drawn");
+    let closed = lid_frame(0.95).expect("a closed lid is drawn");
     assert!(
         open > mid && mid > closed,
         "the lid frames do not run open to closed: {open} {mid} {closed}"
@@ -489,4 +491,55 @@ fn the_psx_disc_lands_on_the_shelf_the_right_way_up() {
         "the disc snaps {} turns at the end",
         end - before
     );
+}
+
+#[test]
+fn the_psx_case_opens_its_cover_and_the_disc_comes_out_from_under_it() {
+    let (tray, back) = (tex(ConsoleArt::PsxTray), tex(ConsoleArt::PsxCaseBack));
+    let shut = draw(Platform::Psx, 0.0, false);
+    assert!(
+        positions(&shut, tray).is_empty() && positions(&shut, DISC).is_empty(),
+        "a closed case shows neither tray nor disc"
+    );
+    let ajar = draw(Platform::Psx, 0.20, false);
+    assert!(
+        first(&ajar, tray) < first(&ajar, DISC) && last(&ajar, DISC) < last(&ajar, FACE),
+        "the tray is under the disc and a part-open cover is over it"
+    );
+    assert!(
+        positions(&ajar, back).is_empty(),
+        "the cover is still outside-up"
+    );
+    let wide = draw(Platform::Psx, 0.34, false);
+    assert!(
+        !positions(&wide, back).is_empty() && last(&wide, back) < last(&wide, DISC),
+        "an open cover shows its inside and the disc rises over it"
+    );
+    assert!(positions(&wide, FACE).is_empty());
+    let gone = draw(Platform::Psx, 0.75, false);
+    assert!(
+        positions(&gone, tray).is_empty() && positions(&gone, back).is_empty(),
+        "the case is gone once the disc is in the console"
+    );
+}
+
+#[test]
+fn the_psx_case_travels_to_the_hero_spot_and_back_on_a_refusal() {
+    let x = |seat: f32, eject: bool| {
+        corners(
+            draw(Platform::Psx, seat, eject)
+                .iter()
+                .find(|d| id(d) == Some(FACE))
+                .unwrap(),
+        )[0][0]
+    };
+    assert!(
+        x(0.12, false) != x(0.0, false),
+        "the case never left the shelf"
+    );
+    assert!((x(0.0, true) - x(0.0, false)).abs() < 1e-3);
+    let end = psx_pose(0.0, true);
+    assert_eq!((end.hero, end.open, end.away), (0.0, 0.0, 0.0));
+    let start = psx_pose(0.0, false);
+    assert_eq!((start.hero, start.open, start.away), (0.0, 0.0, 0.0));
 }

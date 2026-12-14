@@ -792,7 +792,7 @@ impl Frontend {
         let [snes, nes, psx] = [
             slot_ui::snes_cart_shadow(),
             slot_ui::nes_cart_shadow(),
-            slot_ui::psx_disc_shadow(),
+            slot_ui::psx_case_shadow(),
         ]
         .map(|s| compositor.create_texture(s.w, s.h, &s.rgba));
         self.session

@@ -3,7 +3,8 @@ use std::sync::OnceLock;
 use crate::bitmaps;
 use crate::cart::{
     CART_H, CART_W, DISC_CENTRE, DISC_HOLE_R, DISC_OUTER_R, DISC_PRINT_INNER_R, DISC_PRINT_OUTER_R,
-    DISC_SIZE, GB_CART_H, GB_CART_W, NES_CART_H, NES_CART_W, SNES_CART_H, SNES_CART_W,
+    DISC_SIZE, GB_CART_H, GB_CART_W, NES_CART_H, NES_CART_W, PSX_CASE_H, PSX_CASE_W, SNES_CART_H,
+    SNES_CART_W,
 };
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -52,6 +53,11 @@ pub(crate) fn snes_cart_mask() -> &'static [u8] {
 pub(crate) fn nes_cart_mask() -> &'static [u8] {
     static MASK: OnceLock<Vec<u8>> = OnceLock::new();
     MASK.get_or_init(|| alpha(bitmaps::nes_cart(), NES_CART_W, NES_CART_H))
+}
+
+pub(crate) fn case_mask() -> &'static [u8] {
+    static MASK: OnceLock<Vec<u8>> = OnceLock::new();
+    MASK.get_or_init(|| alpha(bitmaps::psx_case(), PSX_CASE_W, PSX_CASE_H))
 }
 
 fn disc_cover(inner: f32, outer: f32) -> Vec<u8> {
